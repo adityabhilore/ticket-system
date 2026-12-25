@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestApp, COMPANIES, TICKETS, USERS } = require('./helpers/testApp');
+const { startTestApp, COMPANIES, STATUS, TICKETS, USERS } = require('./helpers/testApp');
 
 let app;
 before(async () => { app = await startTestApp(); });
@@ -55,6 +55,39 @@ test('product statistics load', async () => {
   assert.equal(res.status, 200, res.text);
 });
 
+test('client tickets go to the least busy engineer, taking turns on a tie', async () => {
+  await app.query(
+    `INSERT INTO Users (UserID, Name, Email, PasswordHash, CompanyID, Role, IsDeleted)
+     VALUES (99, 'Deleted engineer', 'deleted@example.com', '', ?, 'Engineer', 1)`,
+    [COMPANIES.support]
+  );
+
+  const [{ PriorityID: priorityId }] = await app.query('SELECT PriorityID FROM Priority LIMIT 1');
+  const assigned = [];
+  for (let i = 0; i < 4; i += 1) {
+    const res = await app.request('POST', '/api/tickets', {
+      token: app.tokens.client,
+      body: { title: 'Assignment test', description: 'Test', priorityId },
+    });
+    assert.equal(res.status, 200, res.text);
+
+    const { ticketId } = res.body;
+    const [ticket] = await app.query(
+      'SELECT AssignedTo, StatusID FROM Tickets WHERE TicketID = ?', [ticketId]
+    );
+    assert.equal(ticket.StatusID, STATUS.IN_PROGRESS);
+    const notified = await app.query(
+      "SELECT UserID FROM Notifications WHERE TicketID = ? AND Type = 'assigned'", [ticketId]
+    );
+    assert.deepEqual(notified.map((row) => row.UserID), [ticket.AssignedTo]);
+    assigned.push(ticket.AssignedTo);
+  }
+
+  // engineer starts with 2 open tickets and otherEngineer with none.
+  const { engineer, otherEngineer } = USERS;
+  assert.deepEqual(assigned, [otherEngineer.id, otherEngineer.id, engineer.id, otherEngineer.id]);
+});
+
 test('people only see emails sent to them', async () => {
   for (const user of [USERS.client, USERS.betaClient]) {
     await app.query(
@@ -68,8 +101,8 @@ test('people only see emails sent to them', async () => {
     token: app.tokens.client,
   });
   assert.equal(res.status, 200);
-  assert.equal(res.body.total, 1);
-  assert.equal(res.body.data[0].RecipientEmail, USERS.client.email);
+  const recipients = new Set(res.body.data.map((email) => email.RecipientEmail));
+  assert.deepEqual([...recipients], [USERS.client.email]);
 });
 
 test('chat messages are only for the people in the conversation', async () => {

@@ -71,9 +71,8 @@ const notifyTicketCreated = async (ticketId) => {
       }
     } else {
       // No engineer assigned - try auto-assign
-      console.log(`⚠️ No engineer assigned - attempting auto-assignment from provider company...\n`);
-      const { getNextEngineer } = require('./roundRobinService');
-      selectedEngineer = await getNextEngineer(1);
+      console.log(`⚠️ No engineer assigned - attempting auto-assignment...\n`);
+      selectedEngineer = await getNextEngineer();
       
       if (selectedEngineer) {
         await query('UPDATE Tickets SET AssignedTo = ? WHERE TicketID = ?', 

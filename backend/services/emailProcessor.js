@@ -1,5 +1,6 @@
 const db           = require('../config/database');
 const gmailService = require('./gmailService');
+const { getNextEngineer } = require('./roundRobinService');
 const {
   notifyTicketCreated,
   notifyTicketReopened,
@@ -379,15 +380,7 @@ const handleNewEmail = async (email, inboundEmailId) => {
     const description = email.bodyText ||
       'Ticket created from email. No description provided.';
 
-    // Round Robin: find next engineer
-    const engineerResult = await db.query(`
-      SELECT UserID, Name, Email
-      FROM Users
-      WHERE Role='Engineer'
-      ORDER BY UserID ASC
-      LIMIT 1
-    `);
-    const nextEngineer = engineerResult[0]?.[0];
+    const nextEngineer = await getNextEngineer();
 
     // Create ticket
     const createResult = await db.query(`
