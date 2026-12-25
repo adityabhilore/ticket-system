@@ -1,14 +1,16 @@
 const bcrypt = require('bcryptjs');
 
-// Generate hashes for both users
+// Generate a hash for each password given on the command line
 async function generateHashes() {
-  const adityaHash = await bcrypt.hash('Aditya@2004', 10);
-  const adminHash = await bcrypt.hash('password', 10);
-  
-  console.log('Aditya password: Aditya@2004');
-  console.log('Hash:', adityaHash);
-  console.log('\nAdmin password: password');
-  console.log('Hash:', adminHash);
+  const passwords = process.argv.slice(2);
+  if (passwords.length === 0) {
+    console.error('Usage: node generateBothHashes.js <password> [<password> ...]');
+    process.exit(1);
+  }
+
+  for (const [i, password] of passwords.entries()) {
+    console.log(`Hash ${i + 1}:`, await bcrypt.hash(password, 10));
+  }
 }
 
 generateHashes();
