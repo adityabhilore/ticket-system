@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import '../styles/main.css';
 
@@ -99,6 +99,15 @@ const Login = () => {
               disabled={loading}
               autoComplete="current-password"
             />
+          </div>
+
+          <div style={{ textAlign: 'right', marginTop: -8 }}>
+            <Link
+              to="/forgot-password"
+              style={{ color: '#2563EB', textDecoration: 'none', fontSize: 14 }}
+            >
+              Forgot password?
+            </Link>
           </div>
 
           <button

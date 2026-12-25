@@ -8,7 +8,7 @@ const {
   updateProfile,
 } = require('../controllers/userController');
 
-const { verifyToken, authorize } = require('../middleware/authMiddleware');
+const { verifyToken, authorize, checkNewUserRole } = require('../middleware/authMiddleware');
 
 // ============================================================================
 // GET /api/users
@@ -220,7 +220,7 @@ router.put(
  * POST /api/users/create
  * Admin creates new user (Admin or Manager only)
  */
-router.post('/create', verifyToken, authorize(['Admin', 'Manager']), async (req, res) => {
+router.post('/create', verifyToken, authorize(['Admin', 'Manager']), checkNewUserRole, async (req, res) => {
   try {
     const { name, email, password, role, companyId } = req.body;
 
