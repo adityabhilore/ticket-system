@@ -35,6 +35,30 @@ const authorize = (allowedRoles) => {
   };
 };
 
+const USER_ROLES = ['Admin', 'Manager', 'Engineer', 'Client'];
+
+/**
+ * Checks the role requested for a new user: it must be a known role, and only
+ * an Admin may create another Admin. Run after verifyToken.
+ */
+const checkNewUserRole = (req, res, next) => {
+  const { role } = req.body;
+
+  // Missing roles are left to the route (default or "required" error).
+  if (role === undefined || role === null || role === '') return next();
+
+  if (!USER_ROLES.includes(role)) {
+    return res.status(400).json({ success: false, message: 'Invalid role' });
+  }
+  if (role === 'Admin' && req.role !== 'Admin') {
+    return res.status(403).json({
+      success: false,
+      message: 'Only an Admin can create another Admin',
+    });
+  }
+  next();
+};
+
 /**
  * Company data isolation middleware
  */
@@ -47,5 +71,6 @@ const companyFilter = (req, res, next) => {
 module.exports = {
   verifyToken,
   authorize,
+  checkNewUserRole,
   companyFilter,
 };

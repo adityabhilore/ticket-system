@@ -14,7 +14,7 @@ const {
   resetPasswordValidationRules,
 } = require('../controllers/authController');
 
-const { verifyToken } = require('../middleware/authMiddleware');
+const { verifyToken, authorize, checkNewUserRole } = require('../middleware/authMiddleware');
 const { handleValidationErrors } = require('../middleware/validationMiddleware');
 const {
   forgotPasswordIpLimiter,
@@ -35,10 +35,13 @@ router.post(
 
 /**
  * POST /api/auth/register
- * Register new user (Manager only)
+ * Register new user (Admin and Manager only; only an Admin can create an Admin)
  */
 router.post(
   '/register',
+  verifyToken,
+  authorize(['Admin', 'Manager']),
+  checkNewUserRole,
   registerValidationRules(),
   handleValidationErrors,
   register
