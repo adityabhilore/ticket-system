@@ -222,12 +222,10 @@ export default function Notifications() {
       </div>
 
       {/* TAB NAVIGATION */}
-      <div style={{ 
-        display: 'flex', 
+      <div className="notif-tabs" style={{
+        display: 'flex',
         gap: '0px',
         borderBottom: '2px solid #E5E7EB',
-        background: '#fff',
-        padding: '0 20px'
       }}>
         <button
           onClick={() => setActiveTab('comments')}
@@ -236,15 +234,15 @@ export default function Notifications() {
             padding: '12px 16px',
             border: 'none',
             background: 'transparent',
-            borderBottom: activeTab === 'comments' ? '3px solid #3B82F6' : '3px solid transparent',
-            color: activeTab === 'comments' ? '#3B82F6' : '#6B7280',
+            borderBottom: activeTab === 'comments' ? '3px solid #4338CA' : '3px solid transparent',
+            color: activeTab === 'comments' ? '#4338CA' : '#6B7280',
             fontSize: '14px',
             fontWeight: activeTab === 'comments' ? '600' : '500',
             cursor: 'pointer',
             transition: 'all 0.2s',
           }}
         >
-          💬 Comments
+          Comments
         </button>
         <button
           onClick={() => setActiveTab('emails')}
@@ -253,8 +251,8 @@ export default function Notifications() {
             padding: '12px 16px',
             border: 'none',
             background: 'transparent',
-            borderBottom: activeTab === 'emails' ? '3px solid #3B82F6' : '3px solid transparent',
-            color: activeTab === 'emails' ? '#3B82F6' : '#6B7280',
+            borderBottom: activeTab === 'emails' ? '3px solid #4338CA' : '3px solid transparent',
+            color: activeTab === 'emails' ? '#4338CA' : '#6B7280',
             fontSize: '14px',
             fontWeight: activeTab === 'emails' ? '600' : '500',
             cursor: 'pointer',
@@ -262,7 +260,7 @@ export default function Notifications() {
             position: 'relative',
           }}
         >
-          📧 Emails
+          Emails
           {uniqueEmailCount > 0 && (
             <span
               style={{
@@ -390,6 +388,7 @@ export default function Notifications() {
                   return (
                     <div
                       key={notif.NotificationID}
+                      className="notif-row"
                       onClick={() => handleNotificationClick(notif)}
                       style={{
                         padding: '16px',
@@ -430,7 +429,7 @@ export default function Notifications() {
                           borderRadius: '4px',
                           fontSize: '11px',
                           fontWeight: '600',
-                          textTransform: 'uppercase',
+
                           flexShrink: 0,
                           whiteSpace: 'nowrap',
                           minWidth: '80px',
@@ -450,7 +449,7 @@ export default function Notifications() {
                               style={{
                                 width: '8px',
                                 height: '8px',
-                                background: '#3B82F6',
+                                background: '#4338CA',
                                 borderRadius: '50%',
                               }}
                             />
@@ -472,7 +471,7 @@ export default function Notifications() {
                           }}
                           style={{
                             padding: '6px 12px',
-                            background: '#3B82F6',
+                            background: '#4338CA',
                             color: '#fff',
                             border: 'none',
                             borderRadius: '4px',
@@ -482,7 +481,7 @@ export default function Notifications() {
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          Mark Read
+                          Mark as read
                         </button>
                       )}
                     </div>
@@ -497,7 +496,7 @@ export default function Notifications() {
                       disabled={loadingMore}
                       style={{
                         padding: '10px 16px',
-                        background: '#3B82F6',
+                        background: '#4338CA',
                         color: '#fff',
                         border: 'none',
                         borderRadius: '4px',
@@ -645,7 +644,7 @@ export default function Notifications() {
                       disabled={emailLoadingMore}
                       style={{
                         padding: '10px 16px',
-                        background: '#3B82F6',
+                        background: '#4338CA',
                         color: '#fff',
                         border: 'none',
                         borderRadius: '4px',

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import StatStrip from '../../components/ui/StatStrip';
 import '../../styles/admin.css';
 
 export default function AdminReports() {
@@ -83,6 +84,11 @@ export default function AdminReports() {
   }
 
   const displayReports = filteredReports || reports;
+  const countTickets = (statuses) => (reports?.byStatus || [])
+    .filter((row) => !statuses || statuses.includes(row.StatusName))
+    .reduce((sum, row) => sum + Number(row.count), 0);
+  const totalTickets = countTickets();
+  const resolvedTickets = countTickets(['Resolved', 'Closed']);
 
   const HeaderCell = ({ label, keyName, type = 'text', options = [] }) => {
     const isOpen = openFilterKey === keyName;
@@ -206,81 +212,16 @@ export default function AdminReports() {
         </div>
       </div>
 
-      {/* Stat Cards */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-        gap: '16px',
-        marginBottom: '24px',
-      }}> 
-        {[
-          { 
-            title: 'Total Tickets', 
-            value: displayReports?.engineerPerf?.reduce((sum, e) => sum + (parseInt(e.totalAssigned) || 0), 0) || 0, 
-            color: '#3B82F6', 
-            bgColor: '#3B82F6'
-          },
-          { 
-            title: 'Resolved', 
-            value: displayReports?.engineerPerf?.reduce((sum, e) => sum + (parseInt(e.resolved) || 0), 0) || 0, 
-            color: '#10B981', 
-            bgColor: '#10B981'
-          },
-          { 
-            title: 'Overdue Resolved', 
-            value: displayReports?.overdueResolved || 0, 
-            color: '#DC2626', 
-            bgColor: '#DC2626'
-          },
-          { 
-            title: 'Overdue Pending', 
-            value: displayReports?.overduePending || 0, 
-            color: '#EA580C', 
-            bgColor: '#EA580C'
-          },
-          { 
-            title: 'Avg Resolution', 
-            value: `${displayReports?.avgResolutionTime || 0}h`, 
-            color: '#F59E0B', 
-            bgColor: '#F59E0B'
-          },
-          { 
-            title: 'SLA Compliance Rate', 
-            value: `${displayReports?.slaRate || 0}%`, 
-            color: '#3B82F6', 
-            bgColor: '#3B82F6'
-          },
-        ].map((stat, idx) => (
-          <div
-            key={idx}
-            style={{
-              background: stat.bgColor,
-              borderRadius: '8px',
-              padding: '20px',
-              border: 'none',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-              transition: 'all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1)',
-              color: '#fff',
-              cursor: 'pointer',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'translateY(-8px)';
-              e.currentTarget.style.boxShadow = '0 12px 24px rgba(0,0,0,0.25)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
-            }}
-          >
-            <div style={{ fontSize: '14px', fontWeight: '600', opacity: 0.9, marginBottom: '12px', color: '#fff' }}>
-              {stat.title}
-            </div>
-            <div style={{ fontSize: '40px', fontWeight: '700', color: '#fff' }}>
-              {stat.value}
-            </div>
-          </div>
-        ))}
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Total tickets', tone: 'indigo', value: totalTickets },
+          { label: 'Resolved', tone: 'green', value: resolvedTickets },
+          { label: 'Overdue now', value: displayReports?.overduePending || 0, alert: true },
+          { label: 'Resolved late', tone: 'amber', value: displayReports?.overdueResolved || 0 },
+          { label: 'Average resolution', tone: 'blue', value: `${displayReports?.avgResolutionTime || 0}h` },
+          { label: 'Resolved on time', tone: 'teal', value: `${displayReports?.slaRate || 0}%` },
+        ]}
+      />
 
       {/* Ticket Trend Chart */}
       <div style={{
@@ -299,11 +240,11 @@ export default function AdminReports() {
             <BarChart data={displayReports.dailyTicketTrend}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
               <XAxis dataKey="day" stroke="#6B7280" style={{ fontSize: 12 }} />
-              <YAxis stroke="#6B7280" style={{ fontSize: 12 }} />
+              <YAxis allowDecimals={false} stroke="#6B7280" style={{ fontSize: 12 }} />
               <Tooltip cursor={false} contentStyle={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: '6px' }} />
               <Legend />
-              <Bar dataKey="created" fill="#3B82F6" name="Created" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="resolved" fill="#10B981" name="Resolved" radius={[4, 4, 0, 0]} />
+              <Bar isAnimationActive={false} dataKey="created" fill="#3B82F6" name="Created" radius={[4, 4, 0, 0]} />
+              <Bar isAnimationActive={false} dataKey="resolved" fill="#10B981" name="Resolved" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         ) : (
@@ -330,14 +271,15 @@ export default function AdminReports() {
             <LineChart data={displayReports.dailySLATrend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
               <XAxis dataKey="day" stroke="#6B7280" style={{ fontSize: 12 }} />
-              <YAxis stroke="#6B7280" style={{ fontSize: 12 }} domain={[0, 100]} />
+              <YAxis allowDecimals={false} stroke="#6B7280" style={{ fontSize: 12 }} domain={[0, 100]} />
               <Tooltip 
                 cursor={false}
                 contentStyle={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: '6px' }}
                 formatter={(value) => `${value}%`}
               />
               <Legend />
-              <Line 
+              <Line
+                isAnimationActive={false}
                 type="monotone" 
                 dataKey="slaRate" 
                 stroke="#3B82F6" 
@@ -373,6 +315,7 @@ export default function AdminReports() {
             <ResponsiveContainer width="100%" height={380}>
               <PieChart>
                 <Pie
+                isAnimationActive={false}
                   data={displayReports.byStatus.map((item) => ({
                     name: item.StatusName,
                     value: item.count,
@@ -411,6 +354,7 @@ export default function AdminReports() {
             <ResponsiveContainer width="100%" height={380}>
               <PieChart>
                 <Pie
+                isAnimationActive={false}
                   data={displayReports.byPriority.map((item) => ({
                     name: item.PriorityName,
                     value: item.count,

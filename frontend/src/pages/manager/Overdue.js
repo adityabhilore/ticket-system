@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import ticketService from '../../services/ticketService';
 import { showError } from '../../utils/helpers';
+import { isOverdue } from '../../utils/sla';
+import { StatusBadge, PriorityLabel, SlaMeter } from '../../components/ui/TicketLabels';
 import '../../styles/main.css';
 
 const Overdue = () => {
+  const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -18,23 +22,11 @@ const Overdue = () => {
       setError('');
       // Get all tickets and filter for overdue ones
       const response = await ticketService.getTickets();
-      const now = new Date();
-      const overdueTickets = (response || []).filter((ticket) => {
-        const status = String(ticket?.StatusName || '').toLowerCase();
-        const isClosedLike = status === 'resolved' || status === 'closed';
-
-        const isFlaggedOverdue =
-          ticket?.IsOverdue === true ||
-          ticket?.IsOverdue === 1 ||
-          String(ticket?.IsOverdue).toLowerCase() === 'true';
-
-        const missedDeadline = ticket?.SLADeadline
-          ? new Date(ticket.SLADeadline) < now
-          : false;
-
-        return !isClosedLike && (isFlaggedOverdue || missedDeadline);
-      });
-      setTickets(overdueTickets);
+      setTickets(
+        (response || [])
+          .filter((ticket) => isOverdue(ticket))
+          .sort((a, b) => new Date(a.SLADeadline) - new Date(b.SLADeadline))
+      );
     } catch (err) {
       setError(showError(err));
     } finally {
@@ -52,7 +44,7 @@ const Overdue = () => {
       <div className="page-header">
         <div>
           <h1 className="page-title">Overdue Tickets</h1>
-          <p className="page-welcome">Tickets that have exceeded SLA deadline</p>
+          <p className="page-welcome">Past their deadline and not resolved, longest overdue first</p>
         </div>
       </div>
 
@@ -66,45 +58,45 @@ const Overdue = () => {
       {/* Overdue Tickets Table */}
       <div className="card">
         <div className="card-header">
-          <h2 className="card-title">SLA Breached Tickets</h2>
+          <h2 className="card-title">Needs attention</h2>
           <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '13px' }}>
-            {tickets.length} ticket{tickets.length !== 1 ? 's' : ''} need immediate attention
+            {tickets.length} ticket{tickets.length !== 1 ? 's' : ''}
           </p>
         </div>
 
         {tickets.length > 0 ? (
           <div className="table-wrapper">
-            <table>
+            <table className="ticket-table">
               <thead>
                 <tr>
-                  <th>Ticket ID</th>
+                  <th>#</th>
                   <th>Title</th>
-                  <th>Priority</th>
                   <th>Company</th>
-                  <th>Days Overdue</th>
-                  <th>Assigned To</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Assigned to</th>
+                  <th>Overdue by</th>
                 </tr>
               </thead>
               <tbody>
                 {tickets.map((ticket) => {
-                  const daysOverdue = Math.floor(
-                    (new Date() - new Date(ticket.SLADeadline)) / (1000 * 60 * 60 * 24)
-                  );
-
                   return (
-                    <tr key={ticket.TicketID} style={{ cursor: 'pointer' }}>
-                      <td>#{ticket.TicketID}</td>
-                      <td>{ticket.Title}</td>
+                    <tr key={ticket.TicketID} onClick={() => navigate(`/tickets/${ticket.TicketID}`)}>
+                      <td className="ticket-id">#{ticket.TicketID}</td>
                       <td>
-                        <span className={`badge badge-${ticket.PriorityName?.toLowerCase()}`}>
-                          {ticket.PriorityName}
-                        </span>
+                        <button
+                          type="button"
+                          className="ticket-title"
+                          onClick={(e) => { e.stopPropagation(); navigate(`/tickets/${ticket.TicketID}`); }}
+                        >
+                          {ticket.Title}
+                        </button>
                       </td>
-                      <td>{ticket.CompanyName}</td>
-                      <td style={{ color: '#EF4444', fontWeight: '600' }}>
-                        {daysOverdue} day{daysOverdue !== 1 ? 's' : ''}
-                      </td>
-                      <td>{ticket.AssignedToName || 'Unassigned'}</td>
+                      <td className="nowrap">{ticket.CompanyName}</td>
+                      <td><PriorityLabel priority={ticket.PriorityName} /></td>
+                      <td><StatusBadge status={ticket.StatusName} /></td>
+                      <td className="nowrap">{ticket.AssignedToName || 'Unassigned'}</td>
+                      <td><SlaMeter ticket={ticket} /></td>
                     </tr>
                   );
                 })}
@@ -113,7 +105,7 @@ const Overdue = () => {
           </div>
         ) : (
           <div style={{ textAlign: 'center', padding: '48px 24px', color: 'var(--text-muted)' }}>
-            <p style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px' }}>✅ No overdue tickets!</p>
+            <p style={{ fontSize: '18px', fontWeight: '600', marginBottom: '8px' }}>No overdue tickets</p>
             <p>All tickets are within their SLA deadlines.</p>
           </div>
         )}

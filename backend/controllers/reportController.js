@@ -58,9 +58,8 @@ const getDashboard = async (req, res) => {
  */
 const getSLAReport = async (req, res) => {
   try {
-    const { companyId } = req;
-
-    const report = await getSLAComplianceReport(companyId);
+    // Managers look after every company
+    const report = await getSLAComplianceReport(req.role === 'Manager' ? null : req.companyId);
 
     res.status(200).json({
       success: true,

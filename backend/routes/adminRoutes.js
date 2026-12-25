@@ -402,8 +402,8 @@ router.get('/reports', async (req, res) => {
       SELECT
         u.Name,
         COUNT(t.TicketID) as totalAssigned,
-        SUM(CASE WHEN s.StatusID = 5 THEN 1 ELSE 0 END) as resolved,
-        SUM(CASE WHEN t.IsOverdue = TRUE THEN 1 ELSE 0 END) as overdue
+        SUM(CASE WHEN s.StatusID IN (4, 5) THEN 1 ELSE 0 END) as resolved,
+        SUM(CASE WHEN t.SLADeadline < NOW() AND s.StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) as overdue
       FROM Users u
       LEFT JOIN Tickets t  ON t.AssignedTo = u.UserID AND IFNULL(t.IsDeleted, 0) = 0
       LEFT JOIN Status  s  ON t.StatusID   = s.StatusID
@@ -431,7 +431,7 @@ router.get('/reports', async (req, res) => {
     const overdueBreakdownResult = await db.query(`
       SELECT
         SUM(CASE WHEN IsOverdue = 1 AND StatusID IN (4, 5) THEN 1 ELSE 0 END) as overdue_resolved,
-        SUM(CASE WHEN IsOverdue = 1 AND StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) as overdue_pending
+        SUM(CASE WHEN SLADeadline < NOW() AND StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) as overdue_pending
       FROM Tickets
       WHERE IFNULL(IsDeleted, 0) = 0
     `);
@@ -444,7 +444,7 @@ router.get('/reports', async (req, res) => {
       SELECT
         AVG(TIMESTAMPDIFF(HOUR, CreatedAt, UpdatedAt)) as avgHours
       FROM Tickets
-      WHERE StatusID = 5 AND IFNULL(IsDeleted, 0) = 0
+      WHERE StatusID IN (4, 5) AND IFNULL(IsDeleted, 0) = 0
     `);
     const avgResolutionData = (avgResolutionResult.recordset || avgResolutionResult[0] || [])[0] || {};
     const avgResolutionTime = avgResolutionData.avgHours ? Math.round(avgResolutionData.avgHours) : 0;
@@ -469,14 +469,14 @@ router.get('/reports', async (req, res) => {
       SELECT
         DATE_FORMAT(CreatedAt, '%a %m/%d') as day,
         COUNT(*) as created,
-        SUM(CASE WHEN StatusID = 5 THEN 1 ELSE 0 END) as resolved
+        SUM(CASE WHEN StatusID IN (4, 5) THEN 1 ELSE 0 END) as resolved
       FROM Tickets
       WHERE CreatedAt >= DATE_SUB(NOW(), INTERVAL 7 DAY)
         AND IFNULL(IsDeleted, 0) = 0
       GROUP BY DATE(CreatedAt), DATE_FORMAT(CreatedAt, '%a %m/%d')
       ORDER BY DATE(CreatedAt) ASC
     `);
-    const dailyTicketTrend = dailyTrendResult.recordset || dailyTrendResult[0] || [];
+    const dailyTicketTrendRaw = dailyTrendResult.recordset || dailyTrendResult[0] || [];
 
     // Daily SLA compliance trend (last 7 days)
     const dailySLAResult = await db.query(`
@@ -507,11 +507,19 @@ router.get('/reports', async (req, res) => {
     }
     
     // Map the data and fill missing days
+    const dailyTicketTrend = allDays.map(day => {
+      const found = dailyTicketTrendRaw.find(item => item.day === day);
+      return {
+        day,
+        created: Number(found?.created) || 0,
+        resolved: Number(found?.resolved) || 0
+      };
+    });
     const dailySLATrend = allDays.map(day => {
       const found = dailySLATrendRaw.find(item => item.day === day);
       return {
         day: day,
-        slaRate: found ? (found.total > 0 ? Math.round((found.onTime / found.total) * 100) : 0) : 0
+        slaRate: found?.total > 0 ? Math.round((found.onTime / found.total) * 100) : null
       };
     });
 

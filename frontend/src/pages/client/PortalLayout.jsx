@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import useUnreadCount from '../../hooks/useUnreadCount';
 import '../../styles/portal.css';
@@ -19,6 +19,7 @@ const Icons = {
 export default function PortalLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const unreadCount = useUnreadCount();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -69,7 +70,7 @@ export default function PortalLayout() {
           <NavLink to="/client" end className={({ isActive }) => isActive ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>
             {Icons.dashboard}<span>Dashboard</span>
           </NavLink>
-          <NavLink to="/client/tickets" className={({ isActive }) => isActive ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>
+          <NavLink to="/client/tickets" className={({ isActive }) => isActive && pathname !== '/client/tickets/new' ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>
             {Icons.tickets}<span>My Tickets</span>
           </NavLink>
           <NavLink to="/client/tickets/new" className={({ isActive }) => isActive ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>

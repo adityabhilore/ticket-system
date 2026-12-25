@@ -1,14 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import { confirmAction, notify } from '../../components/ui/Feedback';
+import { StatusBadge, PriorityLabel } from '../../components/ui/TicketLabels';
 import '../../styles/admin.css';
-
-const PRIORITY_COLORS = {
-  Critical: '#DC2626',
-  High: '#EA580C',
-  Medium: '#F59E0B',
-  Low: '#10B981',
-};
 
 // Professional Custom Dropdown Component
 const ProfessionalSelect = ({ value, onChange, options, placeholder }) => {
@@ -58,7 +53,7 @@ const ProfessionalSelect = ({ value, onChange, options, placeholder }) => {
                 padding: '10px 12px',
                 cursor: 'pointer',
                 backgroundColor: value === opt ? '#F3F4F6' : '#fff',
-                borderLeft: value === opt ? '4px solid #3B82F6' : '4px solid transparent',
+                borderLeft: value === opt ? '4px solid #4338CA' : '4px solid transparent',
                 color: value === opt ? '#1F2937' : '#6B7280',
                 fontWeight: value === opt ? '600' : '400',
                 fontSize: '14px',
@@ -128,7 +123,7 @@ const EngineerSelect = ({ value, onChange, engineers, placeholder }) => {
                 padding: '12px',
                 cursor: 'pointer',
                 backgroundColor: value === eng.UserID ? '#F3F4F6' : '#fff',
-                borderLeft: value === eng.UserID ? '4px solid #3B82F6' : '4px solid transparent',
+                borderLeft: value === eng.UserID ? '4px solid #4338CA' : '4px solid transparent',
                 color: value === eng.UserID ? '#1F2937' : '#6B7280',
                 fontWeight: value === eng.UserID ? '600' : '400',
                 fontSize: '14px',
@@ -237,13 +232,8 @@ export default function AdminTickets() {
   const fetchEngineers = async () => {
     try {
       setEngineersLoading(true);
-      console.log('📥 Fetching engineers from /admin/users/engineers...');
       const res = await api.get('/admin/users/engineers');
-      console.log('📦 Full response:', res);
-      console.log('📦 res.data:', res.data);
-      console.log('📦 res.data.data:', res.data.data);
       const engineersData = res.data.data || [];
-      console.log('✅ Setting engineers:', engineersData);
       setEngineers(engineersData);
     } catch (err) {
       console.error('❌ Error fetching engineers:', err);
@@ -257,7 +247,7 @@ export default function AdminTickets() {
 
   const handleReassign = async (ticketId) => {
     if (!selectedEngineer) {
-      alert('Please select an engineer');
+      notify.error('Please select an engineer');
       return;
     }
 
@@ -270,20 +260,24 @@ export default function AdminTickets() {
       setReassigning(null);
       setSelectedEngineer('');
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to reassign ticket');
+      notify.error(err?.response?.data?.message || 'Failed to reassign ticket');
       setReassigning(null);
     }
   };
 
   const handleDelete = async (ticketId) => {
-    if (!window.confirm('Delete this ticket? This action cannot be undone.')) return;
+    if (!(await confirmAction({
+      title: `Delete ticket #${ticketId}?`,
+      message: 'It will be removed from every list and report.',
+      confirmLabel: 'Delete ticket',
+    }))) return;
 
     setDeleting(ticketId);
     try {
       await api.delete(`/admin/tickets/${ticketId}`);
       setTickets((prev) => prev.filter((t) => t.TicketID !== ticketId));
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to delete ticket');
+      notify.error(err?.response?.data?.message || 'Failed to delete ticket');
     } finally {
       setDeleting(null);
     }
@@ -408,10 +402,10 @@ export default function AdminTickets() {
       <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h1 className="admin-page-title">All Tickets</h1>
-          <p className="admin-page-sub">Manage and monitor all tickets in the system ({filtered.length} loaded{totalCount ? ` of ${totalCount}` : ''})</p>
+          <p className="admin-page-sub">Showing {filtered.length} of {totalCount || tickets.length} tickets</p>
         </div>
-        <button onClick={handleResetFilters} className="admin-btn admin-btn-reset" style={{ whiteSpace: 'nowrap' }}>
-          ↺ Reset Filters
+        <button onClick={handleResetFilters} className="admin-btn" style={{ whiteSpace: 'nowrap' }}>
+          Reset filters
         </button>
       </div>
 
@@ -426,7 +420,7 @@ export default function AdminTickets() {
               <HeaderCell label="Status" keyName="status" type="select" options={uniqueStatuses} />
               <HeaderCell label="Created" keyName="created" />
               <HeaderCell label="Assigned To" keyName="assignedTo" />
-              <th style={{ textAlign: 'center', fontWeight: 700 }}>Actions</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody className="admin-table-body">
@@ -445,93 +439,45 @@ export default function AdminTickets() {
             ) : (
               visibleFiltered.map((ticket) => (
                 <tr key={ticket.TicketID}>
-                  <td style={{ color: '#9CA3AF', fontWeight: '600', fontSize: '12px' }}>
-                    #{ticket.TicketID}
-                  </td>
-                  <td style={{ maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <td className="ticket-id">#{ticket.TicketID}</td>
+                  <td>
                     <button
                       type="button"
+                      className="ticket-title"
                       onClick={() => navigate(`/admin/tickets/${ticket.TicketID}`)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#2563EB',
-                        cursor: 'pointer',
-                        padding: 0,
-                        textAlign: 'left',
-                        font: 'inherit',
-                        fontWeight: 600,
-                      }}
                     >
                       {ticket.Title}
                     </button>
                   </td>
-                  <td style={{ color: '#6B7280' }}>{ticket.CompanyName}</td>
-                  <td>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        background: PRIORITY_COLORS[ticket.PriorityName] + '20',
-                        color: PRIORITY_COLORS[ticket.PriorityName],
-                      }}
-                    >
-                      {ticket.PriorityName}
-                    </span>
-                  </td>
-                  <td>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        background: ticket.StatusName === 'Resolved' ? '#ECFDF5' : '#FEF3C7',
-                        color: ticket.StatusName === 'Resolved' ? '#065F46' : '#923A00',
-                      }}
-                    >
-                      {ticket.StatusName}
-                    </span>
-                  </td>
-                  <td style={{ color: '#9CA3AF', fontSize: '12px' }}>
+                  <td>{ticket.CompanyName}</td>
+                  <td><PriorityLabel priority={ticket.PriorityName} /></td>
+                  <td><StatusBadge status={ticket.StatusName} /></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
                     {new Date(ticket.CreatedAt).toLocaleDateString('en-IN', {
                       day: 'numeric',
                       month: 'short',
                       year: 'numeric',
                     })}
                   </td>
-                  <td style={{ color: '#6B7280' }}>
-                    {ticket.AssignedToName ? ticket.AssignedToName : <span style={{ color: '#9CA3AF' }}>—</span>}
-                  </td>
-                  <td style={{ textAlign: 'center' }}>
-                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                  <td>{ticket.AssignedToName || <span className="ui-sla-none">Unassigned</span>}</td>
+                  <td>
+                    <div className="row-actions">
                       <button
-                        className="admin-btn"
-                        onClick={() => navigate(`/admin/tickets/${ticket.TicketID}`)}
-                        style={{ padding: '4px 10px', fontSize: '12px' }}
-                      >
-                        View
-                      </button>
-                    <button
-                        className="admin-btn admin-btn-reassign"
+                        type="button"
+                        className="row-action"
                         onClick={() => {
                           fetchEngineers();
                           setReassigning(ticket.TicketID);
                         }}
                         disabled={reassigning === ticket.TicketID}
-                        style={{ padding: '4px 10px', fontSize: '12px' }}
                       >
-                        {reassigning === ticket.TicketID ? 'Reassigning...' : 'Reassign'}
+                        Reassign
                       </button>
                       <button
-                        className="admin-btn admin-btn-danger"
+                        type="button"
+                        className="row-action row-action-danger"
                         onClick={() => handleDelete(ticket.TicketID)}
                         disabled={deleting === ticket.TicketID}
-                        style={{ padding: '4px 10px', fontSize: '12px' }}
                       >
                         {deleting === ticket.TicketID ? 'Deleting...' : 'Delete'}
                       </button>
@@ -554,19 +500,7 @@ export default function AdminTickets() {
             <div key={`mobile-${ticket.TicketID}`} className="admin-mobile-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ color: '#9CA3AF', fontWeight: 700, fontSize: 12 }}>#{ticket.TicketID}</span>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    background: PRIORITY_COLORS[ticket.PriorityName] + '20',
-                    color: PRIORITY_COLORS[ticket.PriorityName],
-                  }}
-                >
-                  {ticket.PriorityName}
-                </span>
+                <PriorityLabel priority={ticket.PriorityName} />
               </div>
 
               <div style={{ fontSize: 14, fontWeight: 700, color: '#1F2937', marginBottom: 8 }}>
@@ -587,19 +521,7 @@ export default function AdminTickets() {
               </div>
 
               <div style={{ marginBottom: 12 }}>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    padding: '4px 10px',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    background: ticket.StatusName === 'Resolved' ? '#ECFDF5' : '#FEF3C7',
-                    color: ticket.StatusName === 'Resolved' ? '#065F46' : '#923A00',
-                  }}
-                >
-                  {ticket.StatusName}
-                </span>
+                <StatusBadge status={ticket.StatusName} />
               </div>
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -695,11 +617,11 @@ export default function AdminTickets() {
               {engineersLoading ? (
                 <div style={{ padding: '40px 12px', background: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '8px', color: '#9CA3AF', textAlign: 'center', fontSize: '14px' }}>
                   <div style={{ marginBottom: '12px' }}>Loading engineers...</div>
-                  <div style={{ fontSize: '12px', opacity: 0.7 }}>⏳ Please wait</div>
+                  <div style={{ fontSize: '12px', opacity: 0.7 }}>Please wait</div>
                 </div>
               ) : engineers.length === 0 ? (
                 <div style={{ padding: '40px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#7F1D1D', textAlign: 'center', fontSize: '14px' }}>
-                  <div style={{ marginBottom: '8px', fontWeight: '600' }}>⚠️ No engineers available</div>
+                  <div style={{ marginBottom: '8px', fontWeight: '600' }}>No engineers available</div>
                   <div style={{ fontSize: '12px' }}>Please contact admin to add engineers</div>
                 </div>
               ) : (
@@ -731,7 +653,7 @@ export default function AdminTickets() {
               <button
                 className="admin-btn admin-btn-reassign"
                 onClick={() => handleReassign(reassigning)}
-                style={{ padding: '12px 28px', fontSize: '14px', fontWeight: '600', background: '#3B82F6', border: '1px solid #3B82F6' }}
+                style={{ padding: '12px 28px', fontSize: '14px', fontWeight: '600' }}
               >
                 Reassign
               </button>

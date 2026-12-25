@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import ticketService from '../../services/ticketService';
 import api from '../../services/api';
+import useResponseTimes from '../../hooks/useResponseTimes';
 import { showError } from '../../utils/helpers';
 import '../../styles/main.css';
 
@@ -14,6 +15,7 @@ const emptyAttachment = {
 const CreateTicket = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const responseTimes = useResponseTimes();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -184,10 +186,10 @@ const CreateTicket = () => {
               onChange={handleChange}
               disabled={loading}
             >
-              <option value="4">Low (48 hours)</option>
-              <option value="3">Medium (24 hours)</option>
-              <option value="2">High (8 hours)</option>
-              <option value="1">Critical (4 hours)</option>
+              <option value="4">Low{responseTimes.Low && ` (${responseTimes.Low})`}</option>
+              <option value="3">Medium{responseTimes.Medium && ` (${responseTimes.Medium})`}</option>
+              <option value="2">High{responseTimes.High && ` (${responseTimes.High})`}</option>
+              <option value="1">Critical{responseTimes.Critical && ` (${responseTimes.Critical})`}</option>
             </select>
           </div>
 

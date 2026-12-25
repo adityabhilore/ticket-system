@@ -96,7 +96,7 @@ export default function Sidebar({ user, onLogout, mobileOpen = false, setMobileO
         <div className="sidebar-brand-logo">TD</div>
         <div className="sidebar-brand-text-group">
           <div className="sidebar-brand-name">TicketDesk</div>
-          <div className="sidebar-brand-subtitle">{role.toUpperCase()} PANEL</div>
+          <div className="sidebar-brand-subtitle">{role} Panel</div>
         </div>
       </div>
 

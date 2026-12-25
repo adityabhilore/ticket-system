@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import useAuth from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
+import FeedbackHost from './components/ui/Feedback';
 import './styles/main.css';
 import './styles/portal.css';
 import './styles/admin.css';
@@ -53,6 +54,9 @@ import AdminAuditLogs from './pages/admin/AdminAuditLogs';
 import AdminReports from './pages/admin/AdminReports';
 import AdminProducts from './pages/admin/AdminProducts';
 import CSATDashboard from './pages/admin/CSAT';
+
+// Last, so the shared theme wins over the page styles
+import './styles/theme.css';
 
 function RoleHomeRedirect() {
   const { user } = useAuth();
@@ -250,6 +254,7 @@ function App() {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/login" />} />
         </Routes>
+        <FeedbackHost />
       </AuthProvider>
     </Router>
   );

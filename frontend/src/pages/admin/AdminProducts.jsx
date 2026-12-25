@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { confirmAction, notify } from '../../components/ui/Feedback';
 
 export default function AdminProducts() {
   const [products, setProducts] = useState([]);
@@ -29,7 +30,7 @@ export default function AdminProducts() {
       setProducts(res.data?.data || []);
     } catch (err) {
       console.error('Failed to fetch products:', err);
-      alert('Failed to load products');
+      notify.error('Failed to load products');
     } finally {
       setLoading(false);
     }
@@ -57,17 +58,17 @@ export default function AdminProducts() {
   const handleCreate = async () => {
     try {
       if (!formData.productName || !formData.productVersion) {
-        alert('Product name and version are required');
+        notify.error('Product name and version are required');
         return;
       }
 
       await api.post('/products', formData);
-      alert('Product created successfully');
+      notify.success('Product created successfully');
       setFormData({ productName: '', productVersion: '', category: '', techStack: '', description: '' });
       setEditMode(false);
       fetchProducts();
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to create product');
+      notify.error(err?.response?.data?.message || 'Failed to create product');
     }
   };
 
@@ -75,24 +76,28 @@ export default function AdminProducts() {
     try {
       if (!selectedProduct?.ProductID) return;
       await api.put(`/products/${selectedProduct.ProductID}`, formData);
-      alert('Product updated successfully');
+      notify.success('Product updated successfully');
       setEditMode(false);
       setSelectedProduct(null);
       setFormData({ productName: '', productVersion: '', category: '', techStack: '', description: '' });
       fetchProducts();
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to update product');
+      notify.error(err?.response?.data?.message || 'Failed to update product');
     }
   };
 
   const handleDelete = async (productId) => {
-    if (!window.confirm('Delete this product?')) return;
+    if (!(await confirmAction({
+      title: 'Delete this product?',
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete product',
+    }))) return;
     try {
       await api.delete(`/products/${productId}`);
-      alert('Product deleted successfully');
+      notify.success('Product deleted successfully');
       fetchProducts();
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to delete product');
+      notify.error(err?.response?.data?.message || 'Failed to delete product');
     }
   };
 
@@ -117,15 +122,15 @@ export default function AdminProducts() {
 
   const handleAssignProduct = async (productId) => {
     if (!selectedCompany) {
-      alert('Please select a company');
+      notify.error('Please select a company');
       return;
     }
     try {
       await api.post(`/products/company/${selectedCompany}/assign/${productId}`);
-      alert('Product assigned successfully');
+      notify.success('Product assigned successfully');
       fetchCompanyProducts(selectedCompany);
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to assign product');
+      notify.error(err?.response?.data?.message || 'Failed to assign product');
     }
   };
 
@@ -133,10 +138,10 @@ export default function AdminProducts() {
     if (!selectedCompany) return;
     try {
       await api.delete(`/products/company/${selectedCompany}/assign/${productId}`);
-      alert('Product unassigned successfully');
+      notify.success('Product unassigned successfully');
       fetchCompanyProducts(selectedCompany);
     } catch (err) {
-      alert(err?.response?.data?.message || 'Failed to unassign product');
+      notify.error(err?.response?.data?.message || 'Failed to unassign product');
     }
   };
 
@@ -147,7 +152,7 @@ export default function AdminProducts() {
         alignItems: 'center',
         justifyContent: 'center',
         minHeight: '100vh',
-        fontFamily: 'Inter, sans-serif',
+        fontFamily: 'inherit',
         color: '#9CA3AF'
       }}>
         Loading products...
@@ -187,7 +192,6 @@ export default function AdminProducts() {
                 fontWeight: '700',
                 color: '#1E293B',
                 marginBottom: '20px',
-                letterSpacing: '-0.3px'
               }}>
                 {selectedProduct ? 'Edit Product' : 'Create New Product'}
               </h3>
@@ -200,8 +204,6 @@ export default function AdminProducts() {
                     color: '#64748B',
                     display: 'block',
                     marginBottom: '6px',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.4px'
                   }}>Product Name *</label>
                   <input
                     type="text"
@@ -229,8 +231,6 @@ export default function AdminProducts() {
                     color: '#64748B',
                     display: 'block',
                     marginBottom: '6px',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.4px'
                   }}>Version *</label>
                   <input
                     type="text"
@@ -258,8 +258,6 @@ export default function AdminProducts() {
                     color: '#64748B',
                     display: 'block',
                     marginBottom: '6px',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.4px'
                   }}>Category</label>
                   <input
                     type="text"
@@ -287,8 +285,6 @@ export default function AdminProducts() {
                     color: '#64748B',
                     display: 'block',
                     marginBottom: '6px',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.4px'
                   }}>Tech Stack</label>
                   <input
                     type="text"
@@ -317,8 +313,6 @@ export default function AdminProducts() {
                   color: '#64748B',
                   display: 'block',
                   marginBottom: '6px',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.4px'
                 }}>Description</label>
                 <textarea
                   placeholder="Add product description..."
@@ -413,7 +407,7 @@ export default function AdminProducts() {
                       fontFamily: 'inherit'
                     }}
                   >
-                    + New Product
+                    New product
                   </button>
                 </div>
 
@@ -490,33 +484,16 @@ export default function AdminProducts() {
                             </td>
                             <td style={{ padding: '12px', textAlign: 'right' }}>
                               <button
+                                type="button"
+                                className="row-action"
                                 onClick={() => handleSelectProduct(product)}
-                                style={{
-                                  padding: '6px 12px',
-                                  background: '#E0E7FF',
-                                  color: '#4F46E5',
-                                  border: 'none',
-                                  borderRadius: '4px',
-                                  fontSize: '12px',
-                                  fontWeight: '600',
-                                  cursor: 'pointer',
-                                  marginRight: '6px'
-                                }}
                               >
                                 Edit
                               </button>
                               <button
+                                type="button"
+                                className="row-action row-action-danger"
                                 onClick={() => handleDelete(product.ProductID)}
-                                style={{
-                                  padding: '6px 12px',
-                                  background: '#FEE2E2',
-                                  color: '#DC2626',
-                                  border: 'none',
-                                  borderRadius: '4px',
-                                  fontSize: '12px',
-                                  fontWeight: '600',
-                                  cursor: 'pointer'
-                                }}
                               >
                                 Delete
                               </button>
@@ -554,8 +531,6 @@ export default function AdminProducts() {
               color: '#64748B',
               display: 'block',
               marginBottom: '8px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.4px'
             }}>Select Company</label>
             <select
               value={selectedCompany}

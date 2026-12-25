@@ -83,19 +83,19 @@ export default function PortalProfile() {
           <h3 className="portal-card-title">Account Information</h3>
           <div style={{display:'flex',flexDirection:'column',gap:'16px',marginTop:'12px'}}>
             <div>
-              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'4px'}}>Full Name</div>
+              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',marginBottom:'4px'}}>Full Name</div>
               <div style={{fontSize:'14px',color:'#1E293B',fontWeight:'500'}}>{user?.name || '–'}</div>
             </div>
             <div>
-              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'4px'}}>Email Address</div>
+              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',marginBottom:'4px'}}>Email Address</div>
               <div style={{fontSize:'14px',color:'#1E293B',fontWeight:'500'}}>{user?.email || '–'}</div>
             </div>
             <div>
-              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'4px'}}>Company</div>
+              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',marginBottom:'4px'}}>Company</div>
               <div style={{fontSize:'14px',color:'#1E293B',fontWeight:'500'}}>{companyName || '–'}</div>
             </div>
             <div>
-              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',textTransform:'uppercase',letterSpacing:'0.5px',marginBottom:'4px'}}>Account Type</div>
+              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',marginBottom:'4px'}}>Account Type</div>
               <div style={{display:'flex',alignItems:'center',gap:'6px',marginTop:'4px'}}>
                 <span style={{display:'inline-block',width:'8px',height:'8px',borderRadius:'50%',background:'#4F46E5'}}></span>
                 <span style={{fontSize:'14px',color:'#1E293B',fontWeight:'500'}}>Client</span>

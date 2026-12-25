@@ -2,33 +2,27 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
+import useResponseTimes from '../../hooks/useResponseTimes';
+import { PRIORITY_COLORS } from '../../constants/statusConfig';
 
 const PRIORITIES = [
   {
-    id: '1', name: 'Critical', dot: '#EF4444',
-    bg: '#FEF2F2', border: '#FECACA', color: '#991B1B',
-    sla: '4 hours', icon: '🔴',
+    id: '1', name: 'Critical', ...PRIORITY_COLORS.Critical, border: 'var(--line)',
     desc: 'Service unavailable or severe business impact',
     example: 'e.g. Login unavailable, key service interruption',
   },
   {
-    id: '2', name: 'High', dot: '#F59E0B',
-    bg: '#FFF7ED', border: '#FED7AA', color: '#9A3412',
-    sla: '8 hours', icon: '🟠',
+    id: '2', name: 'High', ...PRIORITY_COLORS.High, border: 'var(--line)',
     desc: 'Major feature issue with limited workaround',
     example: 'e.g. Reports failing, workflow blocked for users',
   },
   {
-    id: '3', name: 'Medium', dot: '#EAB308',
-    bg: '#FEFCE8', border: '#FEF08A', color: '#713F12',
-    sla: '24 hours', icon: '🟡',
+    id: '3', name: 'Medium', ...PRIORITY_COLORS.Medium, border: 'var(--line)',
     desc: 'Minor issue with manageable impact',
     example: 'e.g. UI inconsistency, slow response, small calculation issue',
   },
   {
-    id: '4', name: 'Low', dot: '#10B981',
-    bg: '#F0FDF4', border: '#BBF7D0', color: '#166534',
-    sla: '72 hours', icon: '🟢',
+    id: '4', name: 'Low', ...PRIORITY_COLORS.Low, border: 'var(--line)',
     desc: 'General help request or enhancement suggestion',
     example: 'e.g. Export guidance, improvement request',
   },
@@ -64,16 +58,6 @@ function getAutoPriority(title, desc) {
   return '3';
 }
 
-function getFormProgress(form) {
-  let p = 0;
-  if (form.category) p += 20;
-  if (form.title?.length >= 5) p += 20;
-  if (form.description?.length >= 30) p += 20;
-  if (form.description?.length >= 100) p += 20;
-  if (form.priorityId) p += 20;
-  return p;
-}
-
 export default function PortalNewTicket() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -81,7 +65,7 @@ export default function PortalNewTicket() {
   const [error, setError]     = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(null);
-  const [suggestedPriority, setSuggestedPriority] = useState(null);
+  const responseTimes = useResponseTimes();
   const [products, setProducts] = useState([]);
 
   // Load from localStorage on mount and fetch products when user is available
@@ -108,9 +92,7 @@ export default function PortalNewTicket() {
         console.warn('No companyId found');
         return;
       }
-      console.log('Fetching products for company:', user.companyId);
       const res = await api.get(`/products/company/${user.companyId}`);
-      console.log('Products response:', res.data);
       setProducts(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch (err) {
       console.error('Failed to fetch products:', err);
@@ -125,12 +107,9 @@ export default function PortalNewTicket() {
     return () => clearTimeout(timer);
   }, [form]);
 
-  // Auto-detect priority based on content
-  useEffect(() => {
-    const detected = getAutoPriority(form.title, form.description);
-    setSuggestedPriority(detected);
-  }, [form.title, form.description]);
-
+  const suggestedId = form.title || form.description
+    ? getAutoPriority(form.title, form.description)
+    : null;
   const selected = PRIORITIES.find(p => p.id === form.priorityId);
   const selectedCat = CATEGORIES.find(c => c.id === form.category);
   const selectedIssueTypeLabel = form.category === 'other'
@@ -139,7 +118,6 @@ export default function PortalNewTicket() {
   const tipsThemeColor = selectedCat?.color || '#6B7280';
   const tipsTitle = selectedCat?.name || 'Custom Issue Type';
   const tipsList = selectedCat?.tips || ['Describe impact clearly', 'Mention where issue occurs', 'Add expected vs actual behavior'];
-  const progress = getFormProgress(form);
   const readyToSubmit = form.title?.length >= 5 && form.description?.length >= 10;
 
   const handleSubmit = async (e) => {
@@ -187,7 +165,7 @@ export default function PortalNewTicket() {
   if (success !== null) return (
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',
       minHeight:'100vh',padding:'24px',background:'#F8FAFC',
-      fontFamily:'Inter,sans-serif'}}>
+      fontFamily: 'inherit'}}>
       <style>{css}</style>
       <div style={{background:'#fff',border:'1px solid #BBF7D0',borderRadius:'16px',
         padding:'48px 40px',maxWidth:'440px',width:'100%',textAlign:'center',
@@ -210,10 +188,9 @@ export default function PortalNewTicket() {
           Your {(selectedIssueTypeLabel || 'support request').toLowerCase()} has been submitted successfully.
         </div>
         <div style={{fontSize:'13px',color:'#9CA3AF',marginBottom:'28px'}}>
-          Our team will respond within{' '}
-          <strong style={{color:selected?.color||'#374151'}}>
-            {selected?.sla||'24 hours'}
-          </strong>
+          {responseTimes[selected?.name]
+            ? `We aim to resolve it within ${responseTimes[selected.name]}.`
+            : 'We will email you when there is an update.'}
         </div>
         <div style={{display:'flex',gap:'10px',justifyContent:'center'}}>
           <button onClick={()=>navigate('/client/tickets')}
@@ -235,70 +212,25 @@ export default function PortalNewTicket() {
   );
 
   return (
-    <div style={{fontFamily:'Inter,-apple-system,sans-serif',
-      minHeight:'100vh',background:'#F8FAFC'}}>
+    <div style={{fontFamily: 'inherit'}}>
       <style>{css}</style>
 
-      {/* ────── PAGE HEADER ────── */}
-      <div style={{background:'linear-gradient(135deg, #1E1B4B 0%, #4C1D95 60%, #4F46E5 100%)',
-        padding:'24px 36px',borderRadius:'12px',margin:'24px',
-        border:'1px solid rgba(255,255,255,0.2)',
-        boxShadow:'0 8px 24px rgba(79,70,229,0.3)'}}>
-        <div style={{display:'flex',alignItems:'center',
-          justifyContent:'space-between',gap:'16px',marginBottom:'16px'}}>
-          <div>
-            <button onClick={()=>navigate('/client/tickets')}
-              style={{display:'flex',alignItems:'center',gap:'6px',
-                background:'none',border:'none',color:'rgba(255,255,255,0.8)',
-                fontSize:'13px',fontWeight:'500',cursor:'pointer',
-                padding:'0',marginBottom:'8px',fontFamily:'inherit',
-                transition:'color 0.15s'}}
-              onMouseEnter={e=>e.currentTarget.style.color='#FFFFFF'}
-              onMouseLeave={e=>e.currentTarget.style.color='rgba(255,255,255,0.8)'}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <polyline points="15 18 9 12 15 6"/>
-              </svg>
-              Back to My Tickets
-            </button>
-            <h1 style={{fontSize:'24px',fontWeight:'700',color:'#FFFFFF',
-              margin:'0 0 4px',fontFamily:'Inter,sans-serif'}}>
-              Submit Support Request
-            </h1>
-            <p style={{fontSize:'14px',color:'rgba(255,255,255,0.8)',margin:0}}>
-              {progress}% Complete
-            </p>
-          </div>
-
-          {/* Selected priority preview */}
-          {selected&&(
-            <div style={{background:selected.bg,border:`1px solid ${selected.border}`,
-              borderRadius:'10px',padding:'10px 16px',textAlign:'center',
-              flexShrink:0}}>
-              <div style={{fontSize:'11px',fontWeight:'700',color:selected.color,
-                textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:'3px'}}>
-                {suggestedPriority !== form.priorityId ? 'Suggested' : 'Selected'} Priority
-              </div>
-              <div style={{fontSize:'15px',fontWeight:'700',color:selected.color}}>
-                {selected.icon} {selected.name}
-              </div>
-              <div style={{fontSize:'11px',color:selected.color,opacity:0.8}}>
-                Response: {selected.sla}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Progress bar */}
-        <div style={{height:'4px',background:'rgba(255,255,255,0.25)',borderRadius:'999px',overflow:'hidden'}}>
-          <div style={{height:'100%',background:'#4F46E5',width:progress+'%',
-            transition:'width 0.3s ease'}}/>
+      <div className="page-header">
+        <div>
+          <button type="button" className="page-back" onClick={() => navigate('/client/tickets')}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            Back to My Tickets
+          </button>
+          <h1 className="page-title">Raise a ticket</h1>
+          <p className="page-welcome">Tell us what went wrong and how urgent it is</p>
         </div>
       </div>
 
       {/* CONTENT */}
-      <div style={{padding:'24px 36px',display:'grid',
-        gridTemplateColumns:'1fr 320px',gap:'20px',alignItems:'start'}}>
+      <div className="page-content-wrapper split-layout">
 
         {/* LEFT – Form */}
         <div style={{background:'#fff',border:'1px solid #E2E8F0',
@@ -310,7 +242,7 @@ export default function PortalNewTicket() {
               color:'#991B1B',borderRadius:'8px',padding:'10px 14px',
               fontSize:'13px',marginBottom:'20px',display:'flex',
               alignItems:'center',gap:'8px'}}>
-              <span style={{fontSize:'16px'}}>⚠️</span> {error}
+              {error}
             </div>
           )}
 
@@ -319,8 +251,7 @@ export default function PortalNewTicket() {
             {/* Category selector */}
             <div style={{marginBottom:'20px'}}>
               <label style={{display:'block',fontSize:'13px',fontWeight:'700',
-                color:'#374151',marginBottom:'10px',textTransform:'uppercase',
-                letterSpacing:'0.06em'}}>
+                color:'#374151',marginBottom:'10px'}}>
                 Issue Type
               </label>
               <div style={{position:'relative',marginBottom:'10px'}}>
@@ -328,7 +259,7 @@ export default function PortalNewTicket() {
                   value={form.category}
                   onChange={e=>setForm({...form,category:e.target.value,customIssueType:e.target.value==='other'?form.customIssueType:''})}
                   style={{width:'100%',padding:'12px 38px 12px 14px',border:`1.5px solid ${form.category ? '#4F46E5' : '#E2E8F0'}`,
-                    borderRadius:'8px',fontSize:'14px',fontFamily:'Inter,sans-serif',
+                    borderRadius:'8px',fontSize:'14px',fontFamily: 'inherit',
                     color:'#1E293B',boxSizing:'border-box',outline:'none',background:'#fff',
                     appearance:'none'}}>
                   <option value="">Select issue type (optional)</option>
@@ -351,7 +282,7 @@ export default function PortalNewTicket() {
                   placeholder="Enter your issue type (e.g. Mobile app crash, Invoice mismatch)"
                   maxLength={100}
                   style={{width:'100%',padding:'11px 12px',border:`1.5px solid ${form.customIssueType?.trim() ? '#10B981' : '#E2E8F0'}`,
-                    borderRadius:'8px',fontSize:'13px',fontFamily:'Inter,sans-serif',
+                    borderRadius:'8px',fontSize:'13px',fontFamily: 'inherit',
                     color:'#1E293B',boxSizing:'border-box',outline:'none',background:'#fff'}}
                 />
               )}
@@ -363,9 +294,9 @@ export default function PortalNewTicket() {
 
             {/* Product selector */}
             <div style={{marginBottom:'20px'}}>
-              <label style={{display:'block',fontSize:'13px',fontWeight:'700',color:'#374151',marginBottom:'10px',textTransform:'uppercase',letterSpacing:'0.06em'}}>Product (Optional)</label>
+              <label style={{display:'block',fontSize:'13px',fontWeight:'700',color:'#374151',marginBottom:'10px',}}>Product (Optional)</label>
               <div style={{position:'relative'}}>
-                <select value={form.productId} onChange={e=>setForm({...form,productId:e.target.value})} style={{width:'100%',padding:'12px 38px 12px 14px',border:`1.5px solid ${form.productId ? '#4F46E5' : '#E2E8F0'}`,borderRadius:'8px',fontSize:'14px',fontFamily:'Inter,sans-serif',color:'#1E293B',boxSizing:'border-box',outline:'none',background:'#fff',appearance:'none'}}>
+                <select value={form.productId} onChange={e=>setForm({...form,productId:e.target.value})} style={{width:'100%',padding:'12px 38px 12px 14px',border:`1.5px solid ${form.productId ? '#4F46E5' : '#E2E8F0'}`,borderRadius:'8px',fontSize:'14px',fontFamily: 'inherit',color:'#1E293B',boxSizing:'border-box',outline:'none',background:'#fff',appearance:'none'}}>
                   <option value="">Select a product (optional)</option>
                   {products.length > 0 ? (
                     products.map(prod => (<option key={prod.ProductID} value={prod.ProductID}>{prod.ProductName} v{prod.ProductVersion}</option>))
@@ -385,8 +316,7 @@ export default function PortalNewTicket() {
             {/* Title */}
             <div style={{marginBottom:'20px'}}>
               <label style={{display:'block',fontSize:'13px',fontWeight:'700',
-                color:'#374151',marginBottom:'8px',textTransform:'uppercase',
-                letterSpacing:'0.06em'}}>
+                color:'#374151',marginBottom:'8px'}}>
                 Issue Title <span style={{color:'#4F46E5'}}>*</span>
               </label>
               <input type="text"
@@ -396,7 +326,7 @@ export default function PortalNewTicket() {
                 disabled={loading} maxLength={200}
                 style={{width:'100%',padding:'12px 14px',
                   border:`1.5px solid ${form.title?.length >= 5?'#10B981':'#E2E8F0'}`,
-                  borderRadius:'8px',fontSize:'14px',fontFamily:'Inter,sans-serif',
+                  borderRadius:'8px',fontSize:'14px',fontFamily: 'inherit',
                   color:'#1E293B',boxSizing:'border-box',
                   transition:'border-color 0.15s',background:'#fff'}}
                 onFocus={e=>e.target.style.borderColor='#4F46E5'}
@@ -414,7 +344,7 @@ export default function PortalNewTicket() {
             <div style={{marginBottom:'20px',padding:'12px',background:'#F8FAFC',
               borderRadius:'8px',border:'1px solid #E2E8F0'}}>
               <div style={{fontSize:'11px',fontWeight:'700',color:'#6B7280',
-                marginBottom:'8px',textTransform:'uppercase'}}>Quick templates:</div>
+                marginBottom:'8px',}}>Quick templates:</div>
               <div style={{fontSize:'11px',color:'#9CA3AF',marginBottom:'8px'}}>
                 Optional – pick one to autofill title, or type your own title manually.
               </div>
@@ -436,8 +366,7 @@ export default function PortalNewTicket() {
             {/* Description with checklist */}
             <div style={{marginBottom:'20px'}}>
               <label style={{display:'block',fontSize:'13px',fontWeight:'700',
-                color:'#374151',marginBottom:'8px',textTransform:'uppercase',
-                letterSpacing:'0.06em'}}>
+                color:'#374151',marginBottom:'8px'}}>
                 Description <span style={{color:'#4F46E5'}}>*</span>
               </label>
               <textarea
@@ -447,7 +376,7 @@ export default function PortalNewTicket() {
                 disabled={loading} rows={7}
                 style={{width:'100%',padding:'12px 14px',
                   border:`1.5px solid ${form.description?.length >= 10?'#10B981':'#E2E8F0'}`,
-                  borderRadius:'8px',fontSize:'14px',fontFamily:'Inter,sans-serif',
+                  borderRadius:'8px',fontSize:'14px',fontFamily: 'inherit',
                   color:'#1E293B',resize:'vertical',minHeight:'140px',
                   boxSizing:'border-box',lineHeight:'1.6',
                   transition:'border-color 0.15s',background:'#fff'}}
@@ -467,12 +396,12 @@ export default function PortalNewTicket() {
               <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',
                 marginBottom:'10px'}}>
                 <label style={{fontSize:'13px',fontWeight:'700',
-                  color:'#374151',textTransform:'uppercase',letterSpacing:'0.06em'}}>
+                  color:'#374151',}}>
                   Priority <span style={{color:'#4F46E5'}}>*</span>
                 </label>
-                {suggestedPriority && suggestedPriority !== form.priorityId && (
+                {suggestedId && suggestedId !== form.priorityId && (
                   <button type="button"
-                    onClick={()=>setForm({...form,priorityId:suggestedPriority})}
+                    onClick={()=>setForm({...form,priorityId:suggestedId})}
                     style={{fontSize:'11px',color:'#4F46E5',background:'#EEF2FF',
                       border:'1px solid #BFDBFE',padding:'3px 8px',borderRadius:'6px',
                       cursor:'pointer',fontFamily:'inherit',fontWeight:'600'}}>
@@ -485,7 +414,7 @@ export default function PortalNewTicket() {
               <div style={{marginBottom:'12px'}}>
                 <select value={form.priorityId} onChange={e=>setForm({...form,priorityId:e.target.value})}
                   style={{width:'100%',padding:'11px 14px',border:'1.5px solid #E2E8F0',
-                    borderRadius:'8px',fontSize:'14px',fontFamily:'Inter,sans-serif',
+                    borderRadius:'8px',fontSize:'14px',fontFamily: 'inherit',
                     color:'#1E293B',background:'#fff',cursor:'pointer',fontWeight:'600',
                     transition:'all 0.15s',outline:'none',boxSizing:'border-box',
                     appearance:'none',backgroundImage:`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%234F46E5' d='M6 9L1 4h10z'/%3E%3C/svg%3E")`,
@@ -493,7 +422,7 @@ export default function PortalNewTicket() {
                     paddingRight:'36px'}}>
                   {PRIORITIES.map(p=>(
                     <option key={p.id} value={p.id}>
-                      {p.icon} {p.name} – {p.sla} response
+                      {p.name}{responseTimes[p.name] ? ` (${responseTimes[p.name]})` : ''}
                     </option>
                   ))}
                 </select>
@@ -516,13 +445,13 @@ export default function PortalNewTicket() {
                         justifyContent:'space-between',marginBottom:'5px'}}>
                         <span style={{fontSize:'14px',fontWeight:'700',
                           color:isSelected?p.color:'#1E293B'}}>
-                          {p.icon} {p.name}
+                          {p.name}
                         </span>
                         <span style={{fontSize:'11px',fontWeight:'700',
                           color:isSelected?p.color:'#9CA3AF',
                           background:isSelected?p.dot+'20':'#F1F5F9',
                           padding:'2px 7px',borderRadius:'999px'}}>
-                          {p.sla}
+                          {responseTimes[p.name]}
                         </span>
                       </div>
                       <div style={{fontSize:'12px',color:isSelected?p.color:'#6B7280',
@@ -592,17 +521,17 @@ export default function PortalNewTicket() {
             borderRadius:'12px',padding:'18px',
             boxShadow:'0 1px 3px rgba(0,0,0,0.06)'}}>
             <div style={{fontSize:'14px',fontWeight:'700',color:'#1E293B',
-              marginBottom:'14px'}}>What Happens Next?</div>
+              marginBottom:'14px'}}>What happens next</div>
             {[
-              {n:'1',text:'Your ticket is submitted with a unique ID',color:'#4F46E5'},
-              {n:'2',text:'Manager reviews and assigns to engineer',color:'#7C3AED'},
-              {n:'3',text:'Engineer works on your issue',color:'#059669'},
-              {n:'4',text:'You get notified when resolved',color:'#0891B2'},
+              {n:'1',text:'Your ticket is submitted with a unique ID'},
+              {n:'2',text:'It goes straight to an available engineer'},
+              {n:'3',text:'Engineer works on your issue'},
+              {n:'4',text:'You get notified when resolved'},
             ].map(step=>(
               <div key={step.n} style={{display:'flex',alignItems:'flex-start',
                 gap:'10px',marginBottom:'10px'}}>
                 <div style={{width:'22px',height:'22px',borderRadius:'50%',
-                  background:step.color,display:'flex',alignItems:'center',
+                  background:'var(--brand)',display:'flex',alignItems:'center',
                   justifyContent:'center',color:'#fff',fontSize:'11px',
                   fontWeight:'700',flexShrink:0,marginTop:'1px'}}>
                   {step.n}
@@ -619,7 +548,7 @@ export default function PortalNewTicket() {
             borderRadius:'12px',padding:'18px',
             boxShadow:'0 1px 3px rgba(0,0,0,0.06)'}}>
             <div style={{fontSize:'14px',fontWeight:'700',color:'#1E293B',
-              marginBottom:'14px'}}>⏱️ Response Times</div>
+              marginBottom:'14px'}}>Time to resolve</div>
             {PRIORITIES.map(p=>(
               <div key={p.id} style={{display:'flex',alignItems:'center',
                 gap:'10px',padding:'8px 0',
@@ -630,7 +559,7 @@ export default function PortalNewTicket() {
                   {p.name}
                 </span>
                 <span style={{fontSize:'13px',fontWeight:'700',color:p.color}}>
-                  {p.sla}
+                  {responseTimes[p.name] || '–'}
                 </span>
               </div>
             ))}

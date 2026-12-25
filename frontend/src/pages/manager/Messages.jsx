@@ -146,7 +146,7 @@ function NewChatModal({ isOpen, onClose, onSelectUser }) {
               grouped[role].length > 0 && (
                 <div key={role}>
                   <div style={{ padding: '12px 20px', fontSize: '12px', fontWeight: 'bold', 
-                              color: '#9ca3af', background: '#f9fafb', textTransform: 'uppercase' }}>
+                              color: '#9ca3af', background: '#f9fafb', }}>
                     {role}
                   </div>
                   {grouped[role].map(user => (
@@ -336,9 +336,9 @@ export default function Messages() {
   );
 
   return (
-    <div style={styles.container}>
+    <div className={`messages-page${selectedConv ? ' has-chat' : ''}`} style={styles.container}>
       {/* LEFT PANEL - Conversations */}
-      <div style={styles.leftPanel}>
+      <div className="messages-list" style={styles.leftPanel}>
         {/* Header */}
         <div style={styles.leftHeader}>
           <h1 style={styles.title}>Messages</h1>
@@ -346,7 +346,7 @@ export default function Messages() {
             onClick={() => setShowNewChatModal(true)}
             style={styles.newChatBtn}
           >
-            + New Chat
+            New chat
           </button>
         </div>
 
@@ -368,7 +368,7 @@ export default function Messages() {
                   <div style={styles.emptyStateTitle}>No conversations yet</div>
                   <div style={styles.emptyStateSub}>Start a new chat with support or your assigned team.</div>
                   <button onClick={() => setShowNewChatModal(true)} style={styles.emptyStateBtn}>
-                    + Start New Chat
+                    Start a chat
                   </button>
                 </>
               ) : (
@@ -440,7 +440,7 @@ export default function Messages() {
       </div>
 
       {/* RIGHT PANEL - Chat */}
-      <div style={styles.rightPanel}>
+      <div className="messages-chat" style={styles.rightPanel}>
         {!selectedConv ? (
           <div style={styles.emptyChat}>
             <div style={styles.emptyChatCard}>
@@ -448,7 +448,7 @@ export default function Messages() {
               <div style={styles.emptyText}>Select a conversation or start a new chat</div>
               <div style={styles.emptySubText}>All your conversation updates and replies will appear here.</div>
               <button onClick={() => setShowNewChatModal(true)} style={styles.emptyStateBtn}>
-                + New Chat
+                New chat
               </button>
             </div>
           </div>
@@ -457,6 +457,13 @@ export default function Messages() {
             {/* Chat Header */}
             <div style={styles.chatHeader}>
               <div style={styles.chatHeaderLeft}>
+                <button
+                  type="button"
+                  className="ui-btn messages-back"
+                  onClick={() => setSelectedConv(null)}
+                >
+                  Back
+                </button>
                 <div
                   style={{
                     ...styles.avatar,
@@ -470,9 +477,6 @@ export default function Messages() {
                 </div>
                 <div>
                   <div style={styles.chatHeaderName}>{selectedConv.OtherUserName}</div>
-                  <div style={styles.chatHeaderInfo}>
-                    <span style={styles.onlineIndicator}>🟢</span> Online
-                  </div>
                 </div>
               </div>
               <div
@@ -682,6 +686,10 @@ const styles = {
 
   searchInput: {
     margin: '12px',
+    minWidth: 0,
+    width: 'calc(100% - 24px)',
+    boxSizing: 'border-box',
+    flexShrink: 0,
     padding: '8px 12px',
     border: '1px solid #d1d5db',
     borderRadius: '6px',
@@ -895,15 +903,6 @@ const styles = {
   chatHeaderName: {
     fontWeight: '600',
     fontSize: '14px',
-  },
-
-  chatHeaderInfo: {
-    fontSize: '12px',
-    color: '#6b7280',
-  },
-
-  onlineIndicator: {
-    marginRight: '4px',
   },
 
   // Messages Area

@@ -1,5 +1,4 @@
 /* ==================== GLOBAL STYLES - PROFESSIONAL SAAS DESIGN ==================== */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 html, body {
   height: 100%;
@@ -79,7 +78,7 @@ html, body {
 }
 
 html, body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+  font-family: inherit;
   color: var(--text-primary);
   line-height: 1.6;
   font-size: 14px;
@@ -226,7 +225,7 @@ nav a.active {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   margin-top: 6px;
   display: flex;
   align-items: center;
@@ -272,7 +271,7 @@ nav a.active {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-size: 14px;
   color: var(--text-primary);
   transition: all 0.15s ease;
@@ -287,7 +286,6 @@ nav a.active {
 .form-input::placeholder {
   color: var(--text-muted);
 }
-
 
 /* ==================== MAIN LAYOUT ==================== */
 .main-layout {
@@ -314,45 +312,6 @@ nav a.active {
 /* ==================== CONTENT HEADER ==================== */
 .content-header {
   margin-bottom: 2rem;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  background: linear-gradient(135deg, #1E1B4B 0%, #4C1D95 60%, #4F46E5 100%);
-  padding: 32px 36px;
-  margin: 24px 24px 16px 24px;
-  flex-wrap: wrap;
-  position: relative;
-  overflow: hidden;
-  min-height: 120px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.3);
-  width: auto;
-  box-sizing: border-box;
-  flex-shrink: 0;
-}
-
-.page-welcome {
-  margin: 8px 0 0 0;
-  font-size: 15px;
-  color: rgba(255, 255, 255, 0.9);
-  font-weight: 500;
-  position: relative;
-  z-index: 2;
-}
-
-.page-title {
-  font-size: 32px;
-  font-weight: 700;
-  color: #FFFFFF;
-  margin: 0;
-  letter-spacing: -0.5px;
-  position: relative;
-  z-index: 2;
 }
 
 .page-subtitle {
@@ -422,152 +381,6 @@ nav a.active {
 }
 
 /* ==================== STAT CARDS - KPI DISPLAY ==================== */
-.stat-cards-row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 28px;
-  width: 100%;
-}
-
-.stat-card {
-  background: var(--surface);
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  padding: 20px 24px;
-  transition: all 0.3s ease;
-  box-shadow: var(--shadow-card);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-top: 3px solid transparent;
-}
-
-.stat-card:hover {
-  box-shadow: var(--shadow-dropdown);
-  transform: translateY(-4px);
-  border-color: var(--primary-light);
-}
-
-.stat-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  right: -1px;
-  width: 100px;
-  height: 100px;
-  background: radial-gradient(circle, var(--primary-light) 0%, transparent 70%);
-  opacity: 0;
-}
-
-.stat-card-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.stat-card-value {
-  font-size: 32px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1;
-}
-
-.stat-card-sub {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.stat-card.total { 
-  border-top-color: #4F46E5;
-  background: #4F46E5;
-}
-
-.stat-card.total .stat-card-value {
-  color: #FFFFFF;
-}
-
-.stat-card.total .stat-card-label {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-card.total .stat-card-sub {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.stat-card.open { 
-  border-top-color: #10B981;
-  background: #059669;
-}
-
-.stat-card.open .stat-card-value {
-  color: #FFFFFF;
-}
-
-.stat-card.open .stat-card-label {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-card.open .stat-card-sub {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.stat-card.overdue { 
-  border-top-color: #F59E0B;
-  background: #D97706;
-}
-
-.stat-card.overdue .stat-card-value {
-  color: #FFFFFF;
-}
-
-.stat-card.overdue .stat-card-label {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-card.overdue .stat-card-sub {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.stat-card.closed { 
-  border-top-color: #6B7280;
-  background: #374151;
-}
-
-.stat-card.closed .stat-card-value {
-  color: #FFFFFF;
-}
-
-.stat-card.closed .stat-card-label {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-card.closed .stat-card-sub {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.stat-card.ontime { 
-  border-top-color: #10B981;
-  background: #059669;
-}
-
-.stat-card.ontime .stat-card-value {
-  color: #FFFFFF;
-}
-
-.stat-card.ontime .stat-card-label {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.stat-card.ontime .stat-card-sub {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.stat-card.in-progress { border-top-color: #10B981; }
 
 .stat-header {
   display: flex;
@@ -1267,7 +1080,7 @@ tbody tr:hover {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-size: 13px;
   color: var(--text-primary);
   resize: vertical;
@@ -1288,7 +1101,7 @@ tbody tr:hover {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-family: 'Inter', sans-serif;
+  font-family: inherit;
   font-size: 13px;
   color: var(--text-primary);
   background-color: var(--surface);
@@ -1497,14 +1310,6 @@ tbody tr:hover {
     grid-template-columns: 1fr;
   }
 
-  .page-title {
-    font-size: 1.5rem;
-  }
-
-  .stat-card {
-    padding: 1.25rem;
-  }
-
   .manager-desktop-table {
     display: none;
   }
@@ -1564,14 +1369,6 @@ tbody tr:hover {
     font-size: 1.5rem;
   }
 
-  .page-title {
-    font-size: 1.25rem;
-  }
-
-  .stat-card h3 {
-    font-size: 0.75rem;
-  }
-
   .sidebar-box {
     padding: 12px;
   }
@@ -1601,15 +1398,6 @@ tbody tr:hover {
     font-size: 12px;
   }
 
-  .page-title {
-    font-size: 1.25rem;
-    margin-bottom: 1rem;
-  }
-
-  .stat-card {
-    padding: 1rem;
-  }
-
   table {
     font-size: 0.8rem;
   }
@@ -1623,56 +1411,6 @@ tbody tr:hover {
 /* ==================== DASHBOARD ENHANCED STYLES ==================== */
 
 /* Overdue Banner */
-.overdue-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 20px;
-  background: #FEF2F2;
-  border: 1px solid #FECACA;
-  border-left: 4px solid #EF4444;
-  border-radius: 10px;
-  margin-bottom: 24px;
-}
-
-.overdue-banner-icon {
-  font-size: 20px;
-  flex-shrink: 0;
-}
-
-.overdue-banner-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-}
-
-.overdue-banner-text strong {
-  font-size: 14px;
-  color: #991B1B;
-}
-
-.overdue-banner-text span {
-  font-size: 12px;
-  color: #B91C1C;
-}
-
-.overdue-banner-btn {
-  padding: 7px 14px;
-  background: #EF4444;
-  color: #fff;
-  border: none;
-  border-radius: 7px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s;
-}
-
-.overdue-banner-btn:hover {
-  background: #DC2626;
-}
 
 /* Quick Actions Row */
 .quick-actions-row {
@@ -1924,32 +1662,17 @@ tbody tr:hover {
 }
 
 @media (max-width: 768px) {
-  .stat-cards-row {
-    grid-template-columns: repeat(2, 1fr);
-  }
 
   .quick-actions-row {
     grid-template-columns: 1fr 1fr;
   }
 
-  .overdue-banner {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .overdue-banner-text {
-    align-items: center;
-  }
 }
 
 @media (max-width: 576px) {
-  .stat-cards-row {
-    grid-template-columns: 1fr;
-  }
 
   .quick-actions-row {
     grid-template-columns: 1fr;
   }
 }
-
 

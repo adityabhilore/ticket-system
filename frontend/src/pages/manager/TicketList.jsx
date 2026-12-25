@@ -2,21 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import api from '../../services/api';
-
-const STATUS_COLORS = {
-  'Open':        { bg:'#D1FAE5', color:'#065F46', dot:'#10B981' },
-  'In Progress': { bg:'#DBEAFE', color:'#1E40AF', dot:'#4F46E5' },
-  'On Hold':     { bg:'#FEF3C7', color:'#92400E', dot:'#EAB308' },
-  'Resolved':    { bg:'#CCFBF1', color:'#134E4A', dot:'#06B6D4' },
-  'Reopened':    { bg:'#FED7AA', color:'#92400E', dot:'#F59E0B' },
-  'Closed':      { bg:'#F3F4F6', color:'#374151', dot:'#9CA3AF' },
-};
-const PRIORITY_COLORS = {
-  'Critical': { bg:'#FEE2E2', color:'#991B1B', dot:'#EF4444' },
-  'High':     { bg:'#FFEDD5', color:'#9A3412', dot:'#F59E0B' },
-  'Medium':   { bg:'#FEF9C3', color:'#713F12', dot:'#EAB308' },
-  'Low':      { bg:'#F0FDF4', color:'#166534', dot:'#10B981' },
-};
+import { StatusBadge, PriorityLabel, SlaMeter } from '../../components/ui/TicketLabels';
 
 const ProfessionalSelect = ({ value, onChange, options, placeholder }) => {
   const [searchText, setSearchText] = useState('');
@@ -58,7 +44,7 @@ const ProfessionalSelect = ({ value, onChange, options, placeholder }) => {
             padding: '10px 12px',
             cursor: 'pointer',
             backgroundColor: value === '' ? '#EEF2FF' : '#fff',
-            borderLeft: value === '' ? '4px solid #3B82F6' : '4px solid transparent',
+            borderLeft: value === '' ? '4px solid #4338CA' : '4px solid transparent',
             color: '#374151',
             fontWeight: value === '' ? '600' : '500',
             fontSize: '14px',
@@ -81,7 +67,7 @@ const ProfessionalSelect = ({ value, onChange, options, placeholder }) => {
                 padding: '10px 12px',
                 cursor: 'pointer',
                 backgroundColor: value === opt ? '#F3F4F6' : '#fff',
-                borderLeft: value === opt ? '4px solid #3B82F6' : '4px solid transparent',
+                borderLeft: value === opt ? '4px solid #4338CA' : '4px solid transparent',
                 color: value === opt ? '#1F2937' : '#6B7280',
                 fontWeight: value === opt ? '600' : '400',
                 fontSize: '14px',
@@ -205,7 +191,7 @@ export default function TicketList() {
     const isOpen = openFilterKey === keyName;
 
     return (
-      <th style={{ position: 'relative', padding: '11px 14px', textAlign: 'left', fontSize: '11px', fontWeight: '700', color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <th style={{ position: 'relative', padding: '11px 14px' }}>
         <div className="header-filter-wrap" style={{ position: 'relative', display: 'inline-block' }}>
           <button
             type="button"
@@ -221,7 +207,7 @@ export default function TicketList() {
               border: 'none',
               color: 'inherit',
               font: 'inherit',
-              fontWeight: 700,
+              fontWeight: 600,
               cursor: 'pointer',
               padding: 0,
             }}
@@ -276,7 +262,7 @@ export default function TicketList() {
   };
 
   return (
-    <div style={{display:'flex',flexDirection:'column',height:'100%',fontFamily:'Inter,-apple-system,sans-serif'}}>
+    <div style={{display:'flex',flexDirection:'column',height:'100%',fontFamily: 'inherit'}}>
 
       {/* Header */}
       <div className="page-header">
@@ -285,12 +271,12 @@ export default function TicketList() {
             {isManager ? 'All Tickets' : 'My Assigned Tickets'}
           </h1>
           <p className="page-welcome">
-            {finalFiltered.length} ticket{finalFiltered.length!==1?'s':''} loaded{totalCount ? ` of ${totalCount}` : ''}
+            Showing {finalFiltered.length} of {totalCount || tickets.length} tickets
           </p>
         </div>
       </div>
 
-      <div className="page-content-wrapper" style={{fontFamily:'Inter,-apple-system,sans-serif'}}>
+      <div className="page-content-wrapper" style={{fontFamily: 'inherit'}}>
 
       {/* Table */}
       {loading ? (
@@ -298,119 +284,50 @@ export default function TicketList() {
           color:'#9CA3AF',fontSize:'14px'}}>Loading...</div>
       ) : (
         <>
-        <div className="manager-desktop-table" style={{background:'#fff',border:'1px solid #E2E8F0',
-          borderRadius:'12px',overflow:'hidden',
-          boxShadow:'0 1px 3px rgba(0,0,0,0.04)'}}>
-          <table style={{width:'100%',borderCollapse:'collapse',
-            fontSize:'14px',fontFamily:'Inter,-apple-system,sans-serif'}}>
+        <div className="manager-desktop-table" style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: '10px' }}>
+          <table className="ticket-table">
             <thead>
-              <tr style={{background:'#F8FAFC',borderBottom:'2px solid #E2E8F0'}}>
+              <tr>
                 <HeaderCell label="#" keyName="id" />
                 <HeaderCell label="Title" keyName="title" />
                 <HeaderCell label="Company" keyName="company" type="select" options={uniqueCompanies} />
                 <HeaderCell label="Priority" keyName="priority" type="select" options={uniquePriorities} />
                 <HeaderCell label="Status" keyName="status" type="select" options={uniqueStatuses} />
                 <HeaderCell label="Assigned To" keyName="assignedTo" />
-                <th style={{padding:'11px 14px',textAlign:'left',fontSize:'11px',fontWeight:'700',color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em'}}>SLA</th>
-                <th style={{padding:'11px 14px',textAlign:'left',fontSize:'11px',fontWeight:'700',color:'#6B7280',textTransform:'uppercase',letterSpacing:'0.06em'}}>Action</th>
+                <th>Time left</th>
               </tr>
             </thead>
             <tbody>
               {finalFiltered.length===0 ? (
-                <tr><td colSpan="8"
+                <tr><td colSpan="7"
                   style={{textAlign:'center',padding:'48px',
                     color:'#9CA3AF',fontSize:'14px'}}>
                   {tickets.length===0
                     ?'No tickets yet'
                     :'No tickets match filters'}
                 </td></tr>
-              ) : visibleFiltered.map((t,i)=>{
-                const sc = STATUS_COLORS[t.StatusName]   || STATUS_COLORS['Open'];
-                const pc = PRIORITY_COLORS[t.PriorityName] || PRIORITY_COLORS['Low'];
-                const slaHrs = t.SLADeadline
-                  ? Math.round((new Date(t.SLADeadline)-new Date())/36e5)
-                  : null;
-                const slaColor = (t.IsOverdue && ['Open', 'In Progress'].includes(t.StatusName))||slaHrs<0
-                  ? '#EF4444' : slaHrs<4 ? '#EF4444'
-                  : slaHrs<12 ? '#F59E0B' : '#10B981';
+              ) : visibleFiltered.map((t) => {
                 return (
-                  <tr key={t.TicketID}
-                    style={{borderBottom:i<visibleFiltered.length-1
-                      ?'1px solid #F1F5F9':'none',
-                      cursor:'pointer',transition:'all 0.12s',
-                      borderLeft:'3px solid transparent'}}
-                    onMouseEnter={e=>{
-                      e.currentTarget.style.background='#F8FAFC';
-                      e.currentTarget.style.borderLeftColor=pc.dot;
-                    }}
-                    onMouseLeave={e=>{
-                      e.currentTarget.style.background='transparent';
-                      e.currentTarget.style.borderLeftColor='transparent';
-                    }}
-                    onClick={()=>navigate(`/tickets/${t.TicketID}`)}>
-                    <td style={{padding:'12px 14px'}}>
-                      <span style={{fontSize:'12px',fontWeight:'700',
-                        color:'#4F46E5'}}>
-                        #{t.TicketID}
-                      </span>
-                    </td>
-                    <td style={{padding:'12px 14px',maxWidth:'220px'}}>
-                      <div style={{fontSize:'13px',fontWeight:'600',
-                        color:'#1E293B',whiteSpace:'nowrap',
-                        overflow:'hidden',textOverflow:'ellipsis'}}>
-                        {t.Title}
-                      </div>
-                      <div style={{fontSize:'11px',color:'#9CA3AF',marginTop:'2px'}}>
-                        {new Date(t.CreatedAt).toLocaleDateString('en-IN',{
-                          day:'numeric',month:'short',year:'numeric'})}
-                      </div>
-                    </td>
-                    <td style={{padding:'12px 14px',fontSize:'13px',color:'#374151'}}>
-                      {t.CompanyName||'—'}
-                    </td>
-                    <td style={{padding:'12px 14px'}}>
-                      <span style={{background:pc.bg,color:pc.color,
-                        padding:'3px 9px',borderRadius:'999px',
-                        fontSize:'11px',fontWeight:'700'}}>
-                        {t.PriorityName}
-                      </span>
-                    </td>
-                    <td style={{padding:'12px 14px'}}>
-                      <span style={{background:sc.bg,color:sc.color,
-                        padding:'3px 9px',borderRadius:'999px',
-                        fontSize:'11px',fontWeight:'700'}}>
-                        {t.StatusName}
-                      </span>
-                    </td>
-                    <td style={{padding:'12px 14px',fontSize:'13px',color:'#374151'}}>
-                      {t.AssignedToName || (
-                        <span style={{color:'#9CA3AF',fontStyle:'italic'}}>
-                          Unassigned
-                        </span>
-                      )}
-                    </td>
-                    <td style={{padding:'12px 14px'}}>
-                      {slaHrs!==null && (
-                        <span style={{background:slaColor+'20',color:slaColor,
-                          padding:'3px 8px',borderRadius:'999px',
-                          fontSize:'11px',fontWeight:'700'}}>
-                          {(t.IsOverdue && ['Open', 'In Progress'].includes(t.StatusName))||slaHrs<0 ? 'Overdue'
-                            : slaHrs<24 ? `${slaHrs}h`
-                            : `${Math.round(slaHrs/24)}d`}
-                        </span>
-                      )}
-                    </td>
-                    <td style={{padding:'12px 14px'}}
-                      onClick={e=>e.stopPropagation()}>
+                  <tr key={t.TicketID} onClick={() => navigate(`/tickets/${t.TicketID}`)}>
+                    <td className="ticket-id">#{t.TicketID}</td>
+                    <td>
                       <button
-                        onClick={()=>navigate(`/tickets/${t.TicketID}`)}
-                        style={{padding:'5px 12px',background:'#EEF2FF',
-                          color:'#4F46E5',border:'1px solid #C7D2FE',
-                          borderRadius:'6px',fontSize:'12px',fontWeight:'600',
-                          cursor:'pointer',fontFamily:'inherit'}}>
-                        View →
+                        type="button"
+                        className="ticket-title"
+                        onClick={(e) => { e.stopPropagation(); navigate(`/tickets/${t.TicketID}`); }}
+                      >
+                        {t.Title}
                       </button>
+                      <div className="ticket-meta">
+                        {new Date(t.CreatedAt).toLocaleDateString('en-IN', {
+                          day: 'numeric', month: 'short', year: 'numeric' })}
+                      </div>
                     </td>
+                    <td className="nowrap">{t.CompanyName || '–'}</td>
+                    <td><PriorityLabel priority={t.PriorityName} /></td>
+                    <td><StatusBadge status={t.StatusName} /></td>
+                    <td className="nowrap">{t.AssignedToName || <span className="ui-sla-none">Unassigned</span>}</td>
+                    <td><SlaMeter ticket={t} /></td>
                   </tr>
                 );
               })}
@@ -424,15 +341,6 @@ export default function TicketList() {
               {tickets.length===0 ? 'No tickets yet' : 'No tickets match filters'}
             </div>
           ) : visibleFiltered.map((t) => {
-            const sc = STATUS_COLORS[t.StatusName] || STATUS_COLORS['Open'];
-            const pc = PRIORITY_COLORS[t.PriorityName] || PRIORITY_COLORS['Low'];
-            const slaHrs = t.SLADeadline
-              ? Math.round((new Date(t.SLADeadline)-new Date())/36e5)
-              : null;
-            const slaColor = (t.IsOverdue && ['Open', 'In Progress'].includes(t.StatusName))||slaHrs<0
-              ? '#EF4444' : slaHrs<4 ? '#EF4444'
-              : slaHrs<12 ? '#F59E0B' : '#10B981';
-
             return (
               <div
                 key={`mobile-ticket-${t.TicketID}`}
@@ -442,9 +350,7 @@ export default function TicketList() {
               >
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
                   <span style={{fontSize:'12px',fontWeight:'700',color:'#4F46E5'}}>#{t.TicketID}</span>
-                  <span style={{background:pc.bg,color:pc.color,padding:'3px 9px',borderRadius:'999px',fontSize:'11px',fontWeight:'700'}}>
-                    {t.PriorityName}
-                  </span>
+                  <PriorityLabel priority={t.PriorityName} />
                 </div>
 
                 <div style={{fontSize:'14px',fontWeight:'700',color:'#1E293B',marginBottom:6}}>{t.Title}</div>
@@ -454,15 +360,9 @@ export default function TicketList() {
                   {new Date(t.CreatedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
                 </div>
 
-                <div style={{display:'flex',gap:'6px',flexWrap:'wrap',alignItems:'center'}}>
-                  <span style={{background:sc.bg,color:sc.color,padding:'3px 9px',borderRadius:'999px',fontSize:'11px',fontWeight:'700'}}>
-                    {t.StatusName}
-                  </span>
-                  {slaHrs!==null && (
-                    <span style={{background:slaColor+'20',color:slaColor,padding:'3px 8px',borderRadius:'999px',fontSize:'11px',fontWeight:'700'}}>
-                      {(t.IsOverdue && ['Open', 'In Progress'].includes(t.StatusName))||slaHrs<0 ? 'Overdue' : slaHrs<24 ? `${slaHrs}h` : `${Math.round(slaHrs/24)}d`}
-                    </span>
-                  )}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <StatusBadge status={t.StatusName} />
+                  <SlaMeter ticket={t} />
                 </div>
               </div>
             );
