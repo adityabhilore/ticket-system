@@ -34,7 +34,7 @@ const CSATDashboard = () => {
         startDate = new Date(endDate.getTime() - 30 * 24 * 60 * 60 * 1000);
       }
 
-      const reportRes = await getCSATReport({
+      await getCSATReport({
         startDate: startDate.toISOString(),
         endDate: endDate.toISOString(),
       });

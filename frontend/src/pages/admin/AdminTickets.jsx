@@ -182,6 +182,7 @@ export default function AdminTickets() {
   useEffect(() => {
     fetchTickets(1, false);
     fetchEngineers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

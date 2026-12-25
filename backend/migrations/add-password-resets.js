@@ -24,6 +24,13 @@ async function migrate() {
   // Password reset emails do not belong to a ticket.
   await query('ALTER TABLE EmailNotifications MODIFY TicketID INT NULL');
 
+  // Early versions logged the full reset email, including its secret link.
+  await query(
+    `UPDATE EmailNotifications
+     SET EmailBody = '[Not stored: contains a private link]'
+     WHERE TemplateType = 'password_reset'`
+  );
+
   console.log('Migration complete: PasswordResets ready, EmailNotifications.TicketID nullable.');
 }
 

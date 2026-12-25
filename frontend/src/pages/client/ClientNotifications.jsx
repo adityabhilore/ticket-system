@@ -16,7 +16,7 @@ export default function ClientNotifications() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-  const [totalCount, setTotalCount] = useState(0);
+  const [, setTotalCount] = useState(0);
   const [typeFilter, setTypeFilter] = useState('all');
   const [readFilter, setReadFilter] = useState('all');
   const [searchText, setSearchText] = useState('');
@@ -116,16 +116,11 @@ export default function ClientNotifications() {
   const fetchEmailNotifications = async (targetPage = 1, append = false) => {
     try {
       setEmailLoading(true);
-      const res = await api.get('/auth/email-notifications', {
-        params: {
-          page: targetPage,
-          limit: PAGE_SIZE,
-          status: statusFilter !== 'all' ? statusFilter : 'all',
-        },
+      const res = await api.get('/auth/emails', {
+        params: { page: targetPage, limit: PAGE_SIZE },
       });
 
       const rawData = res.data?.data || [];
-      const pageInfo = res.data?.pagination || {};
 
       if (append) {
         setEmailNotifications((prev) => [...prev, ...rawData]);
@@ -133,8 +128,8 @@ export default function ClientNotifications() {
         setEmailNotifications(rawData);
       }
 
-      setEmailHasMore(pageInfo.page < pageInfo.pages);
-      setEmailTotalCount(pageInfo.total || 0);
+      setEmailHasMore(Boolean(res.data?.hasMore));
+      setEmailTotalCount(Number(res.data?.total || 0));
       setEmailPage(targetPage);
     } catch (err) {
       console.error('Failed to fetch email notifications:', err);
@@ -476,8 +471,6 @@ export default function ClientNotifications() {
                   value={statusFilter}
                   onChange={(e) => {
                     setStatusFilter(e.target.value);
-                    setEmailPage(1);
-                    fetchEmailNotifications(1, false);
                   }}
                   style={{
                     padding: '10px 12px',
@@ -533,7 +526,7 @@ export default function ClientNotifications() {
                   const statusStyle = getStatusBadge(email.Status);
                   return (
                     <div
-                      key={email.NotificationID}
+                      key={email.EmailNotificationID}
                       onClick={() => email.TicketID && handleEmailTicketClick(email.TicketID)}
                       style={{
                         padding: '14px',
@@ -596,14 +589,14 @@ export default function ClientNotifications() {
                           <div style={{ flex: 1 }}>
                             <div style={{ marginBottom: '4px' }}>
                               <span style={{ fontWeight: '600', color: '#111' }}>
-                                Ticket #{email.TicketID}
+                                {email.TicketID ? `Ticket #${email.TicketID}` : 'Account email'}
                               </span>
                               <span style={{ color: '#6B7280', marginLeft: '8px', fontSize: '13px' }}>
                                 {email.TicketTitle}
                               </span>
                             </div>
                             <div style={{ fontSize: '12px', color: '#4B5563', marginBottom: '6px' }}>
-                              📧 To: <strong>{email.RecipientEmail}</strong> ({email.RecipientRole})
+                              📧 To: <strong>{email.RecipientEmail}</strong>{email.RecipientRole ? ` (${email.RecipientRole})` : ''}
                             </div>
                             <div style={{ fontSize: '12px', color: '#4B5563', marginBottom: '4px' }}>
                               Subject: {email.Subject}

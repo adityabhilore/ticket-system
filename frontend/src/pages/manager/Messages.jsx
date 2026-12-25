@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import ChatAttachment from '../../components/ChatAttachment';
 import '../../styles/messages.css';
 
 const ROLE_COLORS = {
@@ -59,14 +60,6 @@ function parseAttachmentMessage(messageText) {
   } catch (e) {
     return null;
   }
-}
-
-function toAbsoluteFileUrl(fileUrl) {
-  if (!fileUrl) return '#';
-  if (fileUrl.startsWith('http')) return fileUrl;
-
-  const apiBase = (api.defaults.baseURL || '').replace(/\/api\/?$/, '');
-  return `${apiBase}${fileUrl.startsWith('/') ? '' : '/'}${fileUrl}`;
 }
 
 function formatConversationPreview(lastMessage) {
@@ -558,25 +551,10 @@ export default function Messages() {
                           }}
                         >
                           {attachment ? (
-                            <div>
-                              {String(attachment.fileMime || '').startsWith('image/') ? (
-                                <img
-                                  src={toAbsoluteFileUrl(attachment.fileUrl)}
-                                  alt={attachment.fileName || 'attachment'}
-                                  style={{ maxWidth: '240px', borderRadius: '8px', display: 'block' }}
-                                />
-                              ) : (
-                                <div style={{ fontSize: '14px' }}>📎 {attachment.fileName || 'Attachment'}</div>
-                              )}
-                              <a
-                                href={toAbsoluteFileUrl(attachment.fileUrl)}
-                                target="_blank"
-                                rel="noreferrer"
-                                style={{ color: isMyMessage ? '#E0E7FF' : '#4338CA', fontSize: '12px' }}
-                              >
-                                Open file
-                              </a>
-                            </div>
+                            <ChatAttachment
+                              attachment={attachment}
+                              linkColor={isMyMessage ? '#E0E7FF' : '#4338CA'}
+                            />
                           ) : (
                             <div>{msg.MessageText}</div>
                           )}

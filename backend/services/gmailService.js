@@ -15,6 +15,22 @@ oauth2Client.setCredentials({
 
 const gmail = google.gmail({ version: 'v1', auth: oauth2Client });
 
+// Set when Google rejects the credentials, so we stop retrying until a restart.
+let credentialsRejected = false;
+
+// ─────────────────────────────────────────
+// True when real Gmail credentials are set and Google has not rejected them
+// ─────────────────────────────────────────
+const isGmailAvailable = () => {
+  const settings = [
+    process.env.GMAIL_CLIENT_ID,
+    process.env.GMAIL_CLIENT_SECRET,
+    process.env.GMAIL_REFRESH_TOKEN,
+  ];
+  const configured = settings.every((value) => value && !value.startsWith('your-'));
+  return configured && !credentialsRejected;
+};
+
 // ─────────────────────────────────────────
 // Get list of unread emails
 // ─────────────────────────────────────────
@@ -28,6 +44,10 @@ const getUnreadEmails = async () => {
     return response.data.messages || [];
   } catch(err) {
     console.error('Gmail list error:', err.message);
+    if (/invalid_client|invalid_grant|unauthorized_client/.test(err.message)) {
+      credentialsRejected = true;
+      console.error('Email-to-ticket is off: Google rejected the GMAIL_* settings in .env. Fix them and restart.');
+    }
     return [];
   }
 };
@@ -114,4 +134,4 @@ const parseEmail = (message) => {
   };
 };
 
-module.exports = { getUnreadEmails, getEmailById, markAsRead, parseEmail };
+module.exports = { isGmailAvailable, getUnreadEmails, getEmailById, markAsRead, parseEmail };

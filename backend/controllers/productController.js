@@ -295,7 +295,7 @@ const getProductStatistics = async (req, res) => {
 
     // Most assigned products
     const mostAssignedResult = await db.query(`
-      SELECT p.ProductID, p.ProductName, COUNT(cp.CompanyProductID) as assignmentCount
+      SELECT p.ProductID, p.ProductName, COUNT(cp.ID) as assignmentCount
       FROM Products p
       LEFT JOIN CompanyProducts cp ON p.ProductID = cp.ProductID AND IFNULL(cp.IsDeleted, 0) = 0
       WHERE IFNULL(p.IsDeleted, 0) = 0
@@ -326,7 +326,7 @@ const getProductStatistics = async (req, res) => {
       SELECT COUNT(p.ProductID) as count
       FROM Products p
       LEFT JOIN CompanyProducts cp ON p.ProductID = cp.ProductID AND IFNULL(cp.IsDeleted, 0) = 0
-      WHERE IFNULL(p.IsDeleted, 0) = 0 AND cp.CompanyProductID IS NULL
+      WHERE IFNULL(p.IsDeleted, 0) = 0 AND cp.ID IS NULL
     `);
     const unassignedProducts = unassignedResult[0]?.[0]?.count || 0;
 

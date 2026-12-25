@@ -39,9 +39,9 @@ router.post('/', authorize(['Manager', 'Admin']), createNewCompany);
 
 /**
  * PUT /api/companies/:companyId
- * Update company (Admin only)
+ * Update company (Admin or Manager)
  */
-router.put('/:companyId', authorize(['Manager']), updateCompanyDetails);
+router.put('/:companyId', authorize(['Manager', 'Admin']), updateCompanyDetails);
 
 /**
  * GET /api/companies/:companyId

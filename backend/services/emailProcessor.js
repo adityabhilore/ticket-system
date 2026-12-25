@@ -9,6 +9,8 @@ const {
 // MAIN PROCESSOR — called by cron job
 // ─────────────────────────────────────────
 const processInboundEmails = async () => {
+  if (!gmailService.isGmailAvailable()) return;
+
   console.log('📧 Checking inbox for new emails...');
 
   try {
