@@ -2,16 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
-import { STATUS_STEPS, FRIENDLY_STATUS } from '../../constants/statusConfig';
+import { FRIENDLY_STATUS } from '../../constants/statusConfig';
+import { getSla } from '../../utils/sla';
+import { PriorityLabel, SlaMeter, StatusTracker } from '../../components/ui/TicketLabels';
 import CSATRating from '../../components/CSATRating';
-
-// Priority colors
-const PRIORITY_COLORS = {
-  'Critical': { bg: '#FEE2E2', color: '#991B1B' },
-  'High':     { bg: '#FFEDD5', color: '#9A3412' },
-  'Medium':   { bg: '#FEF9C3', color: '#713F12' },
-  'Low':      { bg: '#F0FDF4', color: '#166534' },
-};
 
 export default function PortalTicketDetail() {
   const { id } = useParams();
@@ -26,7 +20,7 @@ export default function PortalTicketDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [commentError, setCommentError] = useState('');
   const [commentSuccess, setCommentSuccess] = useState(false);
-  const [timeLeft, setTimeLeft]   = useState(null);
+  const [, refreshCountdown]      = useState(0);
 
   const currentUserId = Number(user?.userId || user?.UserID || user?.id);
 
@@ -47,28 +41,11 @@ export default function PortalTicketDetail() {
 
   useEffect(() => { fetchTicket(); }, [fetchTicket]);
 
-  // Live SLA countdown – updates every minute
+  // Refresh the countdown every minute
   useEffect(() => {
-    if (!ticket?.SLADeadline) return;
-    const update = () => {
-      const diff = new Date(ticket.SLADeadline) - new Date();
-      if (diff <= 0) { 
-        setTimeLeft({ text: 'Overdue', color: '#EF4444', pct: 0 }); 
-        return; 
-      }
-      const hrs  = Math.floor(diff / 36e5);
-      const mins = Math.floor((diff % 36e5) / 6e4);
-      const color = hrs < 2 ? '#EF4444' : hrs < 8 ? '#F59E0B' : '#10B981';
-      setTimeLeft({ 
-        text: `${hrs}h ${mins}m remaining`, 
-        color, 
-        pct: Math.min(100, Math.round((diff / (ticket.SLAHours * 36e5)) * 100)) 
-      });
-    };
-    update();
-    const interval = setInterval(update, 60000);
+    const interval = setInterval(() => refreshCountdown((count) => count + 1), 60000);
     return () => clearInterval(interval);
-  }, [ticket]);
+  }, []);
 
   const handleComment = async (e) => {
     e.preventDefault();
@@ -113,136 +90,48 @@ export default function PortalTicketDetail() {
         <div style={{fontSize:'16px',fontWeight:'700',color:'#991B1B'}}>{error}</div>
         <button className="portal-btn-secondary" style={{marginTop:'16px'}}
           onClick={() => navigate('/client/tickets')}>
-          ← Back to My Tickets
+          Back to My Tickets
         </button>
       </div>
     </div>
   );
 
-  const currentStepIndex = STATUS_STEPS.indexOf(ticket?.StatusName);
-  const priorityStyle = PRIORITY_COLORS[ticket?.PriorityName] || PRIORITY_COLORS['Low'];
+  const ticketNumber = ticket?.TicketID || ticket?.TicketId;
 
   return (
     <div className="portal-page">
 
-      {/* Ticket top section */}
-      <div style={{background:'linear-gradient(135deg, #1E1B4B 0%, #4C1D95 60%, #4F46E5 100%)',
-        padding:'24px 28px',borderRadius:'12px',marginBottom:'24px',
-        border:'1px solid rgba(255,255,255,0.2)',
-        boxShadow:'0 8px 24px rgba(79,70,229,0.3)'}}>
-        <button onClick={() => navigate('/client/tickets')}
-          style={{display:'flex',alignItems:'center',gap:'6px',background:'none',
-            border:'none',color:'rgba(255,255,255,0.85)',fontSize:'13px',fontWeight:'600',
-            cursor:'pointer',padding:'0',marginBottom:'20px',fontFamily:'inherit'}}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-          ← Back to My Tickets
-        </button>
+      <button type="button" className="page-back" onClick={() => navigate('/client/tickets')}>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        Back to My Tickets
+      </button>
 
-        <div style={{display:'flex',alignItems:'flex-start',
-          justifyContent:'space-between',gap:'16px',flexWrap:'wrap'}}>
-          <div>
-            <div style={{display:'flex',alignItems:'center',gap:'10px',marginBottom:'8px'}}>
-              <span style={{fontSize:'13px',fontWeight:'700',color:'rgba(255,255,255,0.95)'}}>
-                Ticket #{ticket?.TicketId}
-              </span>
-              <span style={{background:priorityStyle.bg,color:priorityStyle.color,
-                padding:'3px 10px',borderRadius:'999px',fontSize:'12px',fontWeight:'700'}}>
-                {ticket?.PriorityName}
-              </span>
-              {ticket?.IsOverdue && (
-                <span style={{background:'#FEE2E2',color:'#991B1B',
-                  padding:'3px 10px',borderRadius:'999px',fontSize:'12px',fontWeight:'700'}}>
-                  ⚠️ Overdue
-                </span>
-              )}
-            </div>
-            <h1 style={{fontSize:'24px',fontWeight:'700',color:'#FFFFFF',
-              margin:'0 0 6px'}}>
-              {ticket?.Title}
-            </h1>
-            <div style={{fontSize:'13px',color:'rgba(255,255,255,0.8)'}}>
-              Raised on {new Date(ticket?.CreatedAt).toLocaleDateString('en-IN',{
-                day:'numeric',month:'long',year:'numeric'})}
-              {ticket?.AssignedTo && (
-                <span> · Assigned to <strong>{ticket?.AssignedToName || 'Support Engineer'}</strong></span>
-              )}
-            </div>
-          </div>
-
-          {/* SLA countdown */}
-          {timeLeft && ticket?.StatusName !== 'Closed' && ticket?.StatusName !== 'Resolved' && (
-            <div style={{background:'#fff',border:`2px solid ${timeLeft.color}`,
-              borderRadius:'12px',padding:'14px 18px',textAlign:'center',minWidth:'160px'}}>
-              <div style={{fontSize:'11px',fontWeight:'700',color:'#9CA3AF',
-                textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:'6px'}}>
-                SLA Deadline
-              </div>
-              <div style={{fontSize:'15px',fontWeight:'700',color:timeLeft.color}}>
-                {timeLeft.text}
-              </div>
-              <div style={{height:'6px',background:'#F1F5F9',borderRadius:'999px',
-                overflow:'hidden',marginTop:'8px'}}>
-                <div style={{height:'100%',width:`${timeLeft.pct}%`,
-                  background:timeLeft.color,borderRadius:'999px',
-                  transition:'width 0.5s'}} />
-              </div>
-            </div>
-          )}
+      <div className="portal-page-header">
+        <div>
+          <h1 className="portal-page-title">{ticket?.Title}</h1>
+          <p className="portal-page-sub">
+            Ticket #{ticketNumber}, raised on{' '}
+            {new Date(ticket?.CreatedAt).toLocaleDateString('en-IN', {
+              day: 'numeric', month: 'long', year: 'numeric' })}
+            {ticket?.AssignedToName && `, assigned to ${ticket.AssignedToName}`}
+          </p>
         </div>
+        <PriorityLabel priority={ticket?.PriorityName} />
       </div>
 
-      {/* Status tracker */}
-      <div style={{background:'#fff',border:'1px solid #E2E8F0',borderRadius:'12px',
-        padding:'20px 24px',marginBottom:'20px'}}>
-        <div style={{fontSize:'13px',fontWeight:'700',color:'#1E293B',marginBottom:'16px'}}>
-          Status
-        </div>
-        <div style={{display:'flex',alignItems:'center',gap:'0'}}>
-          {STATUS_STEPS.map((step, index) => {
-            const isDone = index <= currentStepIndex;
-            const isCurrent = index === currentStepIndex;
-            return (
-              <React.Fragment key={step}>
-                <div style={{display:'flex',flexDirection:'column',
-                  alignItems:'center',gap:'6px',flex:1}}>
-                  <div style={{
-                    width:'32px',height:'32px',borderRadius:'50%',
-                    background: isCurrent ? '#4F46E5' : isDone ? '#10B981' : '#F1F5F9',
-                    border: isCurrent ? '3px solid #4F46E5' : isDone ? '3px solid #10B981' : '3px solid #E2E8F0',
-                    display:'flex',alignItems:'center',justifyContent:'center',
-                    fontSize:'14px',fontWeight:'700',
-                    color: isDone || isCurrent ? '#fff' : '#9CA3AF',
-                    transition:'all 0.3s',
-                  }}>
-                    {isDone && !isCurrent ? '✓' : index + 1}
-                  </div>
-                  <div style={{fontSize:'11px',fontWeight: isCurrent ? '700' : '500',
-                    color: isCurrent ? '#4F46E5' : isDone ? '#10B981' : '#9CA3AF',
-                    textAlign:'center',whiteSpace:'nowrap'}}>
-                    {step}
-                  </div>
-                </div>
-                {index < STATUS_STEPS.length - 1 && (
-                  <div style={{height:'3px',flex:1,
-                    background: index < currentStepIndex ? '#10B981' : '#E2E8F0',
-                    marginBottom:'18px',transition:'background 0.3s'}} />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
-        <div style={{marginTop:'12px',padding:'10px 14px',background:'#F8FAFC',
-          borderRadius:'8px',fontSize:'13px',color:'#374151',textAlign:'center'}}>
-          {FRIENDLY_STATUS[ticket?.StatusName]}
-        </div>
+      <div className="portal-card" style={{ padding: '20px 22px', marginBottom: '20px' }}>
+        <StatusTracker status={ticket?.StatusName} />
+        <p style={{ margin: '14px 0 0', fontSize: '14px' }}>{FRIENDLY_STATUS[ticket?.StatusName]}</p>
+        {getSla(ticket) && (
+          <div style={{ marginTop: '18px' }}><SlaMeter ticket={ticket} wide /></div>
+        )}
       </div>
 
       {/* Two column layout */}
-      <div style={{display:'grid',gridTemplateColumns:'1fr 340px',gap:'20px',
-        alignItems:'start'}}>
+      <div className="split-layout">
 
         {/* LEFT – Description + Comments */}
         <div style={{display:'flex',flexDirection:'column',gap:'16px'}}>
@@ -370,13 +259,8 @@ export default function PortalTicketDetail() {
             ) : (
               <div>
                 <div style={{borderTop:'1px solid #F1F5F9',paddingTop:'14px'}}>
-                  <div style={{background:'#FEF2F2',border:'1px solid #FECACA',
-                    borderRadius:'8px',padding:'10px 12px',marginBottom:'12px',
-                    fontSize:'12px',color:'#991B1B',fontWeight:'600'}}>
-                    Ticket Status: {ticket?.StatusName} - Closed tickets cannot receive comments
-                  </div>
                   <div style={{textAlign:'center',fontSize:'13px',color:'#9CA3AF'}}>
-                    This ticket is closed. No further comments allowed.
+                    This ticket is closed, so no more comments can be added.
                   </div>
                 </div>
                 
@@ -397,14 +281,14 @@ export default function PortalTicketDetail() {
 
         {/* RIGHT – Ticket info sidebar */}
         <div style={{background:'#fff',border:'1px solid #E2E8F0',
-          borderLeft:'4px solid #4F46E5',
+          
           borderRadius:'12px',padding:'20px',
           boxShadow:'0 4px 12px rgba(79, 70, 229, 0.12)'}}>
           <div style={{fontSize:'13px',fontWeight:'700',color:'#1E293B',
             marginBottom:'16px'}}>Ticket Info</div>
 
           {[
-            { label: 'Ticket ID', value: `#${ticket?.TicketId}` },
+            { label: 'Ticket ID', value: `#${ticketNumber}` },
             { label: 'Status', value: ticket?.StatusName },
             { label: 'Priority', value: ticket?.PriorityName },
             { label: 'Company', value: ticket?.CompanyName },
@@ -416,7 +300,7 @@ export default function PortalTicketDetail() {
             <div key={item.label} style={{display:'flex',flexDirection:'column',
               gap:'2px',padding:'10px 0',borderBottom:'1px solid #F8FAFC'}}>
               <span style={{fontSize:'11px',fontWeight:'600',color:'#9CA3AF',
-                textTransform:'uppercase',letterSpacing:'0.05em'}}>
+}}>
                 {item.label}
               </span>
               <span style={{fontSize:'13px',fontWeight:'600',color:'#1E293B'}}>
@@ -432,7 +316,7 @@ export default function PortalTicketDetail() {
               background:'#EEF2FF',color:'#4F46E5',border:'1px solid #C7D2FE',
               borderRadius:'8px',fontSize:'13px',fontWeight:'600',
               cursor:'pointer',fontFamily:'inherit'}}>
-            + Raise Another Ticket
+            Raise another ticket
           </button>
         </div>
 

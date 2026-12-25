@@ -149,7 +149,7 @@ export default function ClientNotifications() {
     const styles = {
       SENT: { color: '#10B981', bg: '#DCFCE7', label: '✓ Sent' },
       FAILED: { color: '#DC2626', bg: '#FEE2E2', label: '✗ Failed' },
-      PENDING: { color: '#F59E0B', bg: '#FEF3C7', label: '⏳ Pending' },
+      PENDING: { color: '#F59E0B', bg: '#FEF3C7', label: 'Pending' },
     };
     return styles[status] || { color: '#6B7280', bg: '#F3F4F6', label: status };
   };

@@ -254,7 +254,7 @@ const getOverdueTickets = async (companyId = null) => {
     LEFT JOIN Status s ON t.StatusID = s.StatusID
     LEFT JOIN Users uc ON t.CreatedBy = uc.UserID
     LEFT JOIN Companies c ON t.CompanyID = c.CompanyID
-    WHERE t.SLADeadline < NOW() AND t.StatusID != 4 AND IFNULL(t.IsDeleted, 0) = 0
+    WHERE t.SLADeadline < NOW() AND t.StatusID NOT IN (4, 5) AND IFNULL(t.IsDeleted, 0) = 0
   `;
 
   const params = [];

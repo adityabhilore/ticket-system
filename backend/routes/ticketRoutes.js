@@ -59,6 +59,22 @@ router.get('/activity', verifyToken, async (req, res) => {
 });
 
 // ============================================================================
+// GET /api/tickets/priorities
+// Priorities with the response time (SLA hours) set by the Admin
+// ============================================================================
+router.get('/priorities', verifyToken, async (req, res) => {
+  try {
+    const result = await db.query(
+      'SELECT PriorityID, Name, SLAHours FROM Priority ORDER BY PriorityID'
+    );
+    res.json({ success: true, data: result[0] || [] });
+  } catch (err) {
+    console.error('Get priorities error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// ============================================================================
 // ROUTE 1: GET /api/tickets/:ticketId
 // Get ticket detail with comments + audit log
 // ============================================================================

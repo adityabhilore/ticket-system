@@ -164,7 +164,7 @@ const CSATDashboard = () => {
           }}
         >
           <div style={{ fontSize: '12px', color: '#6B7280', fontWeight: '600', marginBottom: '8px' }}>
-            ⚠️ LOW SATISFACTION SCORES
+            Low satisfaction scores
           </div>
           <div
             style={{
@@ -314,7 +314,7 @@ const CSATDashboard = () => {
           }}
         >
           <div style={{ fontSize: '14px', fontWeight: '700', color: '#991B1B', marginBottom: '12px' }}>
-            ⚠️ Tickets Needing Attention ({lowScoreTickets.length})
+            Tickets needing attention ({lowScoreTickets.length})
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {lowScoreTickets.slice(0, 5).map((ticket) => (

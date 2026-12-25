@@ -43,7 +43,7 @@ export default function TicketActivityLog() {
   };
 
   return (
-    <div style={{ padding: '32px 36px', fontFamily: 'Inter,-apple-system,sans-serif', background: '#F8FAFC', minHeight: '100vh' }}>
+    <div style={{ padding: '32px 36px', fontFamily: 'inherit', background: '#F8FAFC', minHeight: '100vh' }}>
       <button
         onClick={() => navigate(isAdmin ? `/admin/tickets/${id}` : `/tickets/${id}`)}
         style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none', color: '#6B7280', fontSize: '13px', fontWeight: '500', cursor: 'pointer', padding: '0', marginBottom: '16px', fontFamily: 'inherit' }}

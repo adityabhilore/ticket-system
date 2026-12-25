@@ -422,7 +422,7 @@ export default function Notifications() {
                           borderRadius: '4px',
                           fontSize: '11px',
                           fontWeight: '600',
-                          textTransform: 'uppercase',
+
                           flexShrink: 0,
                           whiteSpace: 'nowrap',
                           minWidth: '80px',
@@ -614,7 +614,7 @@ export default function Notifications() {
                                   fontSize: '11px',
                                   fontWeight: '700',
                                   whiteSpace: 'nowrap',
-                                  textTransform: 'uppercase',
+
                                 }}
                               >
                                 🔄 Reopened via Email
@@ -630,7 +630,7 @@ export default function Notifications() {
                                   fontSize: '11px',
                                   fontWeight: '700',
                                   whiteSpace: 'nowrap',
-                                  textTransform: 'uppercase',
+
                                 }}
                               >
                                 ✉️ New Email Ticket

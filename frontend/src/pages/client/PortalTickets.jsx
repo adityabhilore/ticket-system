@@ -1,38 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
-
-const S = {
-  'Open':        { bg:'#D1FAE5', color:'#065F46', dot:'#10B981' },
-  'In Progress': { bg:'#DBEAFE', color:'#1E40AF', dot:'#4F46E5' },
-  'Resolved':    { bg:'#CCFBF1', color:'#134E4A', dot:'#06B6D4' },
-  'Closed':      { bg:'#F3F4F6', color:'#374151', dot:'#9CA3AF' },
-};
-const P = {
-  'Critical': { bg:'#FEE2E2', color:'#991B1B', dot:'#EF4444', bdr:'#FECACA' },
-  'High':     { bg:'#FFEDD5', color:'#9A3412', dot:'#F59E0B', bdr:'#FED7AA' },
-  'Medium':   { bg:'#FEF9C3', color:'#713F12', dot:'#EAB308', bdr:'#FEF08A' },
-  'Low':      { bg:'#F0FDF4', color:'#166534', dot:'#10B981', bdr:'#BBF7D0' },
-};
-const FRIENDLY = {
-  'Open':'We received your request',
-  'In Progress':'Our team is working on it',
-  'Resolved':'Solution has been provided',
-  'Closed':'Issue completed',
-};
+import { FRIENDLY_STATUS } from '../../constants/statusConfig';
+import { StatusBadge, PriorityLabel, SlaMeter } from '../../components/ui/TicketLabels';
 
 const getTicketId = (ticket) => ticket?.TicketId || ticket?.TicketID || ticket?.ticketId || null;
-
-function getSLA(deadline, isOverdue, status) {
-  if (isOverdue && ['Open', 'In Progress'].includes(status)) return { text:'Overdue', color:'#EF4444', bg:'#FEE2E2' };
-  if (!deadline) return null;
-  const diff = new Date(deadline) - new Date();
-  if (diff <= 0) return { text:'Overdue', color:'#EF4444', bg:'#FEE2E2' };
-  const hrs = Math.round(diff / 36e5);
-  if (hrs < 4)  return { text:`${hrs}h left`, color:'#EF4444', bg:'#FEE2E2' };
-  if (hrs < 12) return { text:`${hrs}h left`, color:'#F59E0B', bg:'#FEF3C7' };
-  return { text:`${hrs}h left`, color:'#10B981', bg:'#D1FAE5' };
-}
 
 export default function PortalTickets() {
   const navigate = useNavigate();
@@ -57,6 +29,8 @@ export default function PortalTickets() {
     const statusParam = searchParams.get('status');
     if (statusParam === 'open') setTab('Open');
     else if (statusParam === 'inProgress') setTab('In Progress');
+    else if (statusParam === 'onHold') setTab('On Hold');
+    else if (statusParam === 'reopened') setTab('Reopened');
     else if (statusParam === 'resolved') setTab('ResolvedOrClosed');
     else if (statusParam === 'all') setTab('');
   }, [searchParams]);
@@ -138,8 +112,6 @@ export default function PortalTickets() {
   const css = `
     @keyframes spin{to{transform:rotate(360deg)}}
     @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-    .tk-row:hover{background:#F8FAFC!important;}
-    .tk-card:hover{transform:translateY(-3px)!important;box-shadow:0 8px 24px rgba(0,0,0,0.1)!important;}
     select{-webkit-appearance:none;-moz-appearance:none;appearance:none;}
     input::placeholder{color:#9CA3AF;}
   `;
@@ -147,7 +119,7 @@ export default function PortalTickets() {
   if (loading) return (
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',
       minHeight:'400px',flexDirection:'column',gap:'14px',
-      fontFamily:'Inter,sans-serif'}}>
+      fontFamily: 'inherit'}}>
       <style>{css}</style>
       <div style={{width:'32px',height:'32px',border:'3px solid #E2E8F0',
         borderTopColor:'#4F46E5',borderRadius:'50%',
@@ -157,41 +129,22 @@ export default function PortalTickets() {
   );
 
   return (
-    <div style={{fontFamily:'Inter,-apple-system,sans-serif',
-      minHeight:'100vh',background:'#F8FAFC'}}>
+    <div style={{fontFamily: 'inherit'}}>
       <style>{css}</style>
 
-      {/* TOP HEADER */}
-      <div style={{background:'linear-gradient(135deg, #1E1B4B 0%, #4C1D95 60%, #4F46E5 100%)',
-        padding:'24px 36px',position:'sticky',top:0,zIndex:10,
-        borderRadius:'12px',margin:'24px',border:'1px solid rgba(255,255,255,0.2)',
-        boxShadow:'0 8px 24px rgba(79,70,229,0.3)'}}>
-        <div style={{display:'flex',alignItems:'center',
-          justifyContent:'space-between',gap:'16px',marginBottom:'20px'}}>
-          <div>
-            <h1 style={{fontSize:'24px',fontWeight:'700',color:'#FFFFFF',
-              margin:'0 0 4px',fontFamily:'Inter,sans-serif'}}>
-              My Tickets
-            </h1>
-            <p style={{fontSize:'13px',color:'rgba(255,255,255,0.8)',margin:0}}>
-              Showing <strong style={{color:'#FFFFFF'}}>{filtered.length}</strong> of{' '}
-              <strong style={{color:'#FFFFFF'}}>{totalCount || tickets.length}</strong> tickets
-            </p>
-          </div>
-          <button onClick={()=>navigate('/client/tickets/new')}
-            style={{padding:'10px 20px',background:'rgba(255,255,255,0.2)',color:'#fff',
-              border:'1px solid rgba(255,255,255,0.3)',borderRadius:'8px',fontSize:'13px',fontWeight:'700',
-              cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap',
-              boxShadow:'0 4px 12px rgba(0,0,0,0.1)',transition:'all 0.15s'}}
-            onMouseEnter={e=>e.currentTarget.style.transform='translateY(-1px)'}
-            onMouseLeave={e=>e.currentTarget.style.transform='none'}>
-            + Raise New Ticket
-          </button>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">My Tickets</h1>
+          <p className="page-welcome">
+            Showing {filtered.length} of {totalCount || tickets.length} tickets
+          </p>
         </div>
-
+        <button type="button" className="ui-btn ui-btn-primary" onClick={() => navigate('/client/tickets/new')}>
+          Raise a ticket
+        </button>
       </div>
 
-      <div style={{padding:'20px 36px'}}>
+      <div className="page-content-wrapper">
 
         {/* FILTER BAR */}
         <div style={{background:'#fff',border:'1px solid #E2E8F0',
@@ -212,7 +165,7 @@ export default function PortalTickets() {
                 placeholder="Search by ticket ID or title..."
                 value={search} onChange={e=>setSearch(e.target.value)}
                 style={{width:'100%',padding:'9px 36px',border:'1.5px solid #E2E8F0',
-                  borderRadius:'8px',fontSize:'13px',fontFamily:'Inter,sans-serif',
+                  borderRadius:'8px',fontSize:'13px',fontFamily: 'inherit',
                   outline:'none',boxSizing:'border-box',color:'#1E293B',
                   transition:'border-color 0.15s',background:'#F8FAFC'}}
                 onFocus={e=>{e.target.style.borderColor='#4F46E5';e.target.style.background='#fff'}}
@@ -232,7 +185,7 @@ export default function PortalTickets() {
             <div style={{position:'relative'}}>
               <select value={tab} onChange={e=>setTab(e.target.value)}
                 style={{padding:'9px 32px 9px 12px',border:`1.5px solid ${tab?'#4F46E5':'#E2E8F0'}`,
-                  borderRadius:'8px',fontSize:'13px',fontFamily:'Inter,sans-serif',
+                  borderRadius:'8px',fontSize:'13px',fontFamily: 'inherit',
                   outline:'none',background:'#fff',cursor:'pointer',
                   color:tab?'#1E293B':'#6B7280',fontWeight:tab?'600':'400',
                   minWidth:'170px',transition:'all 0.15s'}}>
@@ -255,15 +208,15 @@ export default function PortalTickets() {
             <div style={{position:'relative'}}>
               <select value={priority} onChange={e=>setPriority(e.target.value)}
                 style={{padding:'9px 32px 9px 12px',border:`1.5px solid ${priority?'#4F46E5':'#E2E8F0'}`,
-                  borderRadius:'8px',fontSize:'13px',fontFamily:'Inter,sans-serif',
+                  borderRadius:'8px',fontSize:'13px',fontFamily: 'inherit',
                   outline:'none',background:'#fff',cursor:'pointer',
                   color:priority?'#1E293B':'#6B7280',fontWeight:priority?'600':'400',
                   minWidth:'155px',transition:'all 0.15s'}}>
                 <option value="">All Priorities</option>
-                <option value="Critical">🔴 Critical</option>
-                <option value="High">🟠 High</option>
-                <option value="Medium">🟡 Medium</option>
-                <option value="Low">🟢 Low</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
               </select>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                 stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round"
@@ -277,13 +230,13 @@ export default function PortalTickets() {
             <div style={{position:'relative'}}>
               <select value={sort} onChange={e=>setSort(e.target.value)}
                 style={{padding:'9px 32px 9px 12px',border:'1.5px solid #E2E8F0',
-                  borderRadius:'8px',fontSize:'13px',fontFamily:'Inter,sans-serif',
+                  borderRadius:'8px',fontSize:'13px',fontFamily: 'inherit',
                   outline:'none',background:'#fff',cursor:'pointer',
                   color:'#6B7280',minWidth:'165px',transition:'all 0.15s'}}>
-                <option value="newest">↓ Newest First</option>
-                <option value="oldest">↑ Oldest First</option>
-                <option value="priority">↕ By Priority</option>
-                <option value="sla">⏱ By SLA Deadline</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="priority">By priority</option>
+                <option value="sla">By deadline</option>
               </select>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
                 stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round"
@@ -330,7 +283,7 @@ export default function PortalTickets() {
               paddingTop:'10px',borderTop:'1px solid #F1F5F9',flexWrap:'wrap',
               alignItems:'center'}}>
               <span style={{fontSize:'11px',color:'#9CA3AF',fontWeight:'600',
-                textTransform:'uppercase',letterSpacing:'0.05em'}}>
+}}>
                 Active:
               </span>
               {tab&&(
@@ -364,11 +317,8 @@ export default function PortalTickets() {
           <div style={{background:'#fff',border:'1px solid #E2E8F0',
             borderRadius:'12px',padding:'64px 24px',textAlign:'center',
             boxShadow:'0 1px 3px rgba(0,0,0,0.04)',animation:'fadeIn 0.3s ease'}}>
-            <div style={{fontSize:'52px',marginBottom:'16px'}}>
-              {tickets.length===0?'🎫':'🔍'}
-            </div>
             <div style={{fontSize:'18px',fontWeight:'700',color:'#1E293B',
-              marginBottom:'8px',fontFamily:'Inter,sans-serif'}}>
+              marginBottom:'8px',fontFamily: 'inherit'}}>
               {tickets.length===0?'No tickets yet':'No tickets match your filters'}
             </div>
             <div style={{fontSize:'14px',color:'#9CA3AF',marginBottom:'20px'}}>
@@ -382,7 +332,7 @@ export default function PortalTickets() {
                   border:'none',borderRadius:'8px',fontSize:'13px',fontWeight:'700',
                   cursor:'pointer',fontFamily:'inherit',
                   boxShadow:'0 4px 12px rgba(79,70,229,0.3)'}}>
-                + Raise New Ticket
+                Raise a ticket
               </button>
             ):(
               <button onClick={clear}
@@ -398,67 +348,36 @@ export default function PortalTickets() {
         {/* ──── LIST VIEW ──── */}
         {view==='list'&&filtered.length>0&&(
           <div style={{background:'#fff',border:'1px solid #E2E8F0',
-            borderRadius:'12px',overflow:'hidden',
-            boxShadow:'0 1px 3px rgba(0,0,0,0.04)',animation:'fadeIn 0.3s ease'}}>
-            {visibleFiltered.map((t,i)=>{
-              const sla=getSLA(t.SLADeadline,t.IsOverdue,t.StatusName);
-              const sc=S[t.StatusName]||S['Open'];
-              const pc=P[t.PriorityName]||P['Low'];
-              const ticketId = getTicketId(t);
-              return (
-                <div key={ticketId || `${t.Title}-${i}`} className="tk-row"
-                  onClick={()=>ticketId && navigate(`/client/tickets/${ticketId}`)}
-                  style={{display:'flex',alignItems:'center',gap:'14px',
-                    padding:'16px 20px',cursor:ticketId ? 'pointer' : 'default',
-                    borderBottom:i<visibleFiltered.length-1?'1px solid #F8FAFC':'none',
-                    borderLeft:'3px solid transparent',transition:'all 0.12s'}}
-                  onMouseEnter={e=>ticketId && (e.currentTarget.style.borderLeftColor=pc.dot)}
-                  onMouseLeave={e=>e.currentTarget.style.borderLeftColor='transparent'}>
-                  <div style={{width:'10px',height:'10px',borderRadius:'50%',
-                    background:pc.dot,flexShrink:0}}/>
-                  <div style={{width:'36px',height:'36px',borderRadius:'8px',
-                    background:pc.bg,border:`1px solid ${pc.bdr}`,
-                    display:'flex',alignItems:'center',justifyContent:'center',
-                    fontSize:'12px',fontWeight:'700',color:pc.color,flexShrink:0}}>
-                    #{ticketId || '-'}
-                  </div>
-                  <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize:'14px',fontWeight:'600',color:'#1E293B',
-                      whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',
-                      marginBottom:'3px',fontFamily:'Inter,sans-serif'}}>
-                      {t.Title}
-                    </div>
-                    <div style={{fontSize:'12px',color:'#9CA3AF'}}>
-                      {FRIENDLY[t.StatusName]} · {new Date(t.CreatedAt).toLocaleDateString('en-IN',{
-                        day:'numeric',month:'short',year:'numeric'})}
-                    </div>
-                  </div>
-                  <div style={{display:'flex',gap:'6px',alignItems:'center',flexShrink:0}}>
-                    {sla&&(
-                      <span style={{background:sla.bg,color:sla.color,
-                        padding:'3px 9px',borderRadius:'999px',
-                        fontSize:'11px',fontWeight:'700'}}>
-                        ⏱ {sla.text}
-                      </span>
-                    )}
-                    <span style={{background:pc.bg,color:pc.color,
-                      padding:'3px 9px',borderRadius:'999px',
-                      fontSize:'11px',fontWeight:'700'}}>
-                      {t.PriorityName}
-                    </span>
-                    <span style={{background:sc.bg,color:sc.color,
-                      padding:'3px 9px',borderRadius:'999px',
-                      fontSize:'11px',fontWeight:'700'}}>
-                      {t.StatusName}
-                    </span>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                      stroke="#D1D5DB" strokeWidth="2" strokeLinecap="round">
-                      <polyline points="9 18 15 12 9 6"/>
-                    </svg>
-                  </div>
-                </div>
-              );
-            })}
+            borderRadius:'10px',overflowX:'auto'}}>
+            <table className="ticket-table ticket-table-stack">
+              <tbody>
+                {visibleFiltered.map((t) => {
+                  const ticketId = getTicketId(t);
+                  return (
+                    <tr key={ticketId} onClick={() => navigate(`/client/tickets/${ticketId}`)}>
+                      <td className="ticket-id">#{ticketId}</td>
+                      <td className="ticket-cell">
+                        <button
+                          type="button"
+                          className="ticket-title"
+                          onClick={(e) => { e.stopPropagation(); navigate(`/client/tickets/${ticketId}`); }}
+                        >
+                          {t.Title}
+                        </button>
+                        <div className="ticket-meta">
+                          {FRIENDLY_STATUS[t.StatusName]}, raised{' '}
+                          {new Date(t.CreatedAt).toLocaleDateString('en-IN', {
+                            day: 'numeric', month: 'short', year: 'numeric' })}
+                        </div>
+                      </td>
+                      <td><PriorityLabel priority={t.PriorityName} /></td>
+                      <td><StatusBadge status={t.StatusName} /></td>
+                      <td><SlaMeter ticket={t} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         )}
 
@@ -468,54 +387,30 @@ export default function PortalTickets() {
             gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))',
             gap:'14px',animation:'fadeIn 0.3s ease'}}>
             {visibleFiltered.map(t=>{
-              const sla=getSLA(t.SLADeadline,t.IsOverdue,t.StatusName);
-              const sc=S[t.StatusName]||S['Open'];
-              const pc=P[t.PriorityName]||P['Low'];
               const ticketId = getTicketId(t);
               return (
-                <div key={ticketId || t.Title} className="tk-card"
-                  onClick={()=>ticketId && navigate(`/client/tickets/${ticketId}`)}
-                  style={{background:'#fff',border:`1px solid ${pc.bdr}`,
-                    borderTop:`3px solid ${pc.dot}`,borderRadius:'12px',
-                    padding:'16px 18px',cursor:ticketId ? 'pointer' : 'default',
-                    boxShadow:'0 1px 3px rgba(0,0,0,0.06)',transition:'all 0.2s'}}>
-                  <div style={{display:'flex',alignItems:'center',
-                    justifyContent:'space-between',marginBottom:'10px'}}>
-                    <span style={{background:pc.bg,color:pc.color,
-                      padding:'2px 8px',borderRadius:'999px',
-                      fontSize:'11px',fontWeight:'700'}}>
-                      #{ticketId || '-'}
-                    </span>
-                    {sla&&(
-                      <span style={{background:sla.bg,color:sla.color,
-                        padding:'2px 8px',borderRadius:'999px',
-                        fontSize:'11px',fontWeight:'700'}}>
-                        ⏱ {sla.text}
-                      </span>
-                    )}
+                <div key={ticketId}
+                  onClick={() => navigate(`/client/tickets/${ticketId}`)}
+                  style={{ background: '#fff', border: '1px solid var(--line)', borderRadius: '10px',
+                    padding: '16px 18px', cursor: 'pointer' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <span className="ticket-id">#{ticketId}</span>
+                    <StatusBadge status={t.StatusName} />
                   </div>
-                  <div style={{fontSize:'14px',fontWeight:'700',color:'#1E293B',
-                    marginBottom:'6px',lineHeight:'1.4',
-                    fontFamily:'Inter,sans-serif',
-                    display:'-webkit-box',WebkitLineClamp:2,
-                    WebkitBoxOrient:'vertical',overflow:'hidden'}}>
+                  <button
+                    type="button"
+                    className="ticket-title"
+                    onClick={(e) => { e.stopPropagation(); navigate(`/client/tickets/${ticketId}`); }}
+                  >
                     {t.Title}
+                  </button>
+                  <div className="ticket-meta" style={{ marginBottom: '14px' }}>
+                    Raised {new Date(t.CreatedAt).toLocaleDateString('en-IN', {
+                      day: 'numeric', month: 'short', year: 'numeric' })}
                   </div>
-                  <div style={{fontSize:'12px',color:'#9CA3AF',marginBottom:'12px'}}>
-                    {new Date(t.CreatedAt).toLocaleDateString('en-IN',{
-                      day:'numeric',month:'short',year:'numeric'})}
-                  </div>
-                  <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
-                    <span style={{background:sc.bg,color:sc.color,
-                      padding:'3px 9px',borderRadius:'999px',
-                      fontSize:'11px',fontWeight:'700'}}>
-                      {t.StatusName}
-                    </span>
-                    <span style={{background:pc.bg,color:pc.color,
-                      padding:'3px 9px',borderRadius:'999px',
-                      fontSize:'11px',fontWeight:'700'}}>
-                      {t.PriorityName}
-                    </span>
+                  <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+                    <PriorityLabel priority={t.PriorityName} />
+                    <SlaMeter ticket={t} />
                   </div>
                 </div>
               );

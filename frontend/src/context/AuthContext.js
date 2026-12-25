@@ -10,19 +10,12 @@ export const AuthProvider = ({ children }) => {
 
   // On mount, restore auth state from localStorage
   useEffect(() => {
-    console.log('🔄 AuthProvider mounted - restoring from storage...');
     const storedToken = authService.getToken();
     const storedUser = authService.getStoredUser();
 
-    console.log('💾 Stored token:', storedToken ? storedToken.substring(0, 20) + '...' : 'NONE');
-    console.log('💾 Stored user:', storedUser);
-
     if (storedToken && storedUser) {
-      console.log('✅ Restoring auth state from localStorage');
       setToken(storedToken);
       setUser(storedUser);
-    } else {
-      console.log('⚠️  No stored auth found');
     }
 
     setLoading(false);
@@ -31,22 +24,16 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const response = await authService.login(email, password);
-      console.log('📨 Login response:', response);
       
       // authService.login returns response.data from axios
       // Backend response: { success, message, data: { token, user } }
       // So response here = { success, message, data: { token, user } }
       const tokenData = response.data?.token;
       const userData = response.data?.user;
-      
-      console.log('🔑 Token extracted:', tokenData ? tokenData.substring(0, 20) + '...' : 'NO TOKEN');
-      console.log('👤 User extracted:', userData);
-      
+
       if (tokenData && userData) {
-        console.log('✅ Setting token and user...');
         setToken(tokenData);
         setUser(userData);
-        console.log('✅ Auth state updated! Token in localStorage:', localStorage.getItem('token') ? 'YES' : 'NO');
         return userData;
       } else {
         console.error('❌ Missing token or user:', { tokenData, userData });

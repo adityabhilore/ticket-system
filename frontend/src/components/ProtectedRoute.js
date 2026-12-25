@@ -9,15 +9,7 @@ import useAuth from '../hooks/useAuth';
 const ProtectedRoute = ({ children, requiredRoles = [] }) => {
   const { isAuthenticated, user, loading } = useAuth();
 
-  console.log('🛡️  ProtectedRoute Check:', {
-    loading,
-    isAuthenticated,
-    userRole: user?.role,
-    requiredRoles,
-  });
-
   if (loading) {
-    console.log('⏳ Loading state - showing spinner');
     return <div className="spinner"></div>;
   }
 
@@ -45,7 +37,6 @@ const ProtectedRoute = ({ children, requiredRoles = [] }) => {
     );
   }
 
-  console.log('✅ Access granted to protected route');
   return children;
 };
 

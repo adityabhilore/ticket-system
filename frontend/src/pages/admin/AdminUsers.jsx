@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { confirmAction, notify } from '../../components/ui/Feedback';
 import '../../styles/admin.css';
 
 const ROLE_STYLES = {
@@ -47,13 +48,17 @@ export default function AdminUsers() {
   };
 
   const handleDelete = async (id, name) => {
-    if (!window.confirm(`Delete user "${name}"?`)) return;
+    if (!(await confirmAction({
+      title: `Delete ${name.trim()}?`,
+      message: 'They will no longer be able to sign in.',
+      confirmLabel: 'Delete user',
+    }))) return;
     setDeleting(id);
     try {
       await api.delete(`/admin/users/${id}`);
       setUsers(prev => prev.filter(u => u.UserId !== id));
     } catch(err) {
-      alert(err?.response?.data?.message || 'Failed to delete');
+      notify.error(err?.response?.data?.message || 'Failed to delete');
     } finally { setDeleting(null); }
   };
 
@@ -87,9 +92,9 @@ export default function AdminUsers() {
       }
       await fetchUsers();
       closeUserModal();
-      alert(modalMode === 'create' ? 'User created successfully' : 'User updated successfully');
+      notify.success(modalMode === 'create' ? 'User created successfully' : 'User updated successfully');
     } catch(err) {
-      alert(err?.response?.data?.message || 'Failed to save user');
+      notify.error(err?.response?.data?.message || 'Failed to save user');
     }
   };
 
@@ -211,7 +216,7 @@ export default function AdminUsers() {
                             padding: '10px 12px',
                             cursor: 'pointer',
                             backgroundColor: columnFilters[keyName] === opt ? '#F3F4F6' : '#fff',
-                            borderLeft: columnFilters[keyName] === opt ? '4px solid #3B82F6' : '4px solid transparent',
+                            borderLeft: columnFilters[keyName] === opt ? '4px solid #4338CA' : '4px solid transparent',
                             color: columnFilters[keyName] === opt ? '#1F2937' : '#6B7280',
                             fontWeight: columnFilters[keyName] === opt ? '600' : '400',
                             fontSize: '14px',
@@ -268,15 +273,15 @@ export default function AdminUsers() {
     const handleSubmit = async (e) => {
       e.preventDefault();
       if (!formData.Name.trim() || !formData.Email.trim() || !formData.Role || !formData.CompanyID) {
-        alert('Name, Email, Role and Company are required');
+        notify.error('Name, Email, Role and Company are required');
         return;
       }
       if (isCreate && !formData.Password?.trim()) {
-        alert('Password is required');
+        notify.error('Password is required');
         return;
       }
       if (isCreate && formData.Password.trim().length < 6) {
-        alert('Password must be at least 6 characters');
+        notify.error('Password must be at least 6 characters');
         return;
       }
       setSaving(true);
@@ -304,7 +309,7 @@ export default function AdminUsers() {
               boxSizing: 'border-box',
               transition: 'border-color 0.2s',
             }}
-            onFocus={(e) => e.target.style.borderColor = '#3B82F6'}
+            onFocus={(e) => e.target.style.borderColor = '#4338CA'}
             onBlur={(e) => e.target.style.borderColor = '#E5E7EB'}
           />
         </div>
@@ -326,7 +331,7 @@ export default function AdminUsers() {
               boxSizing: 'border-box',
               transition: 'border-color 0.2s',
             }}
-            onFocus={(e) => e.target.style.borderColor = '#3B82F6'}
+            onFocus={(e) => e.target.style.borderColor = '#4338CA'}
             onBlur={(e) => e.target.style.borderColor = '#E5E7EB'}
           />
         </div>
@@ -373,7 +378,7 @@ export default function AdminUsers() {
                 boxSizing: 'border-box',
                 transition: 'border-color 0.2s',
               }}
-              onFocus={(e) => e.target.style.borderColor = '#3B82F6'}
+              onFocus={(e) => e.target.style.borderColor = '#4338CA'}
               onBlur={(e) => e.target.style.borderColor = '#E5E7EB'}
             />
           </div>
@@ -411,7 +416,7 @@ export default function AdminUsers() {
             style={{
               flex: 1,
               padding: '10px 16px',
-              background: '#3B82F6',
+              background: '#4338CA',
               color: '#fff',
               border: 'none',
               borderRadius: '6px',
@@ -454,20 +459,12 @@ export default function AdminUsers() {
           <h1 className="admin-page-title">Users</h1>
           <p className="admin-page-sub">{users.length} total users</p>
         </div>
-        <button 
-          style={{
-            padding: '10px 16px',
-            background: '#3B82F6',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: '500',
-          }}
+        <button
+          type="button"
+          className="admin-btn admin-btn-primary"
           onClick={() => openUserModal(null, 'create')}
         >
-          + Create User
+          Create user
         </button>
       </div>
 
@@ -501,7 +498,7 @@ export default function AdminUsers() {
               <HeaderCell label="Role" keyName="role" type="select" options={roleOptions} />
               <HeaderCell label="Company" keyName="company" type="select" options={companyOptions} />
               <th>Created</th>
-              <th style={{ textAlign: 'center' }}>Actions</th>
+              <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody className="admin-table-body">
@@ -531,52 +528,25 @@ export default function AdminUsers() {
                     {new Date(u.CreatedAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
                   </td>
                   <td>
-                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                    <div className="row-actions">
                       <button
-                        style={{
-                          padding: '6px 12px',
-                          background: '#F3F4F6',
-                          border: '1px solid #E5E7EB',
-                          borderRadius: '6px',
-                          cursor: 'pointer',
-                          fontSize: '12px',
-                          color: '#374151',
-                          fontWeight: '500',
-                        }}
+                        type="button"
+                        className="row-action"
                         onClick={() => openUserModal(u, 'view')}
                       >
                         View
                       </button>
                       <button
-                        style={{
-                          padding: '6px 12px',
-                          background: '#F59E0B',
-                          border: 'none',
-                          borderRadius: '6px',
-
-                          fontSize: '12px',
-                          color: '#fff',
-                          fontWeight: '500',
-                          opacity: u.Role === 'Admin' ? 0.5 : 1,
-                          cursor: u.Role === 'Admin' ? 'not-allowed' : 'pointer',
-                        }}
+                        type="button"
+                        className="row-action"
                         disabled={u.Role === 'Admin'}
                         onClick={() => openUserModal(u, 'edit')}
                       >
                         Edit
                       </button>
                       <button
-                        style={{
-                          padding: '6px 12px',
-                          background: u.Role === 'Admin' ? '#F3F4F6' : '#EEF2FF',
-                          border: u.Role === 'Admin' ? 'none' : '1px solid #EEF2FF',
-                          borderRadius: '6px',
-                          cursor: u.Role === 'Admin' ? 'not-allowed' : 'pointer',
-                          fontSize: '12px',
-                          color: u.Role === 'Admin' ? '#9CA3AF' : '#4338CA',
-                          fontWeight: '500',
-                          opacity: deleting === u.UserId ? 0.6 : 1,
-                        }}
+                        type="button"
+                        className="row-action row-action-danger"
                         onClick={() => handleDelete(u.UserId, u.Name)}
                         disabled={deleting === u.UserId || u.Role === 'Admin'}
                       >
@@ -623,49 +593,23 @@ export default function AdminUsers() {
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <button
-                  style={{
-                    padding: '6px 12px',
-                    background: '#F3F4F6',
-                    border: '1px solid #E5E7EB',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    color: '#374151',
-                    fontWeight: '500',
-                  }}
+                  type="button"
+                  className="row-action"
                   onClick={() => openUserModal(u, 'view')}
                 >
                   View
                 </button>
                 <button
-                  style={{
-                    padding: '6px 12px',
-                    background: '#F59E0B',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '12px',
-                    color: '#fff',
-                    fontWeight: '500',
-                    opacity: u.Role === 'Admin' ? 0.5 : 1,
-                    cursor: u.Role === 'Admin' ? 'not-allowed' : 'pointer',
-                  }}
+                  type="button"
+                  className="row-action"
                   disabled={u.Role === 'Admin'}
                   onClick={() => openUserModal(u, 'edit')}
                 >
                   Edit
                 </button>
                 <button
-                  style={{
-                    padding: '6px 12px',
-                    background: u.Role === 'Admin' ? '#F3F4F6' : '#EEF2FF',
-                    border: u.Role === 'Admin' ? 'none' : '1px solid #EEF2FF',
-                    borderRadius: '6px',
-                    cursor: u.Role === 'Admin' ? 'not-allowed' : 'pointer',
-                    fontSize: '12px',
-                    color: u.Role === 'Admin' ? '#9CA3AF' : '#4338CA',
-                    fontWeight: '500',
-                    opacity: deleting === u.UserId ? 0.6 : 1,
-                  }}
+                  type="button"
+                  className="row-action row-action-danger"
                   onClick={() => handleDelete(u.UserId, u.Name)}
                   disabled={deleting === u.UserId || u.Role === 'Admin'}
                 >

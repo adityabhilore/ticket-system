@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
+import StatStrip from '../../components/ui/StatStrip';
 import '../../styles/admin.css';
 
 const RoleIcon = ({ role }) => {
@@ -92,120 +93,45 @@ export default function AdminDashboard() {
     Client:   { bg:'#EFF6FF', color:'#1E40AF' },
   };
 
-  // Stat card colors - fully colored backgrounds like client dashboard
-  const statCardColors = {
-    companies: { bg: '#F59E0B', textColor: '#FFFFFF' },
-    users:     { bg: '#4F46E5', textColor: '#FFFFFF' },
-    engineers: { bg: '#10B981', textColor: '#FFFFFF' },
-    tickets:   { bg: '#3B82F6', textColor: '#FFFFFF' },
-    overdue:   { bg: '#EF4444', textColor: '#FFFFFF' },
-  };
-
   // Enhanced role colors for distribution
   const roleDistributionColors = {
-    Admin:    { bg:'#FEE2E2', color:'#DC2626', lightBg:'#FEF2F2', borderColor:'#FCA5A5', gradient:'linear-gradient(135deg, #DC2626 0%, #991B1B 100%)' },
-    Manager:  { bg:'#F3E8FF', color:'#9333EA', lightBg:'#FAF5FF', borderColor:'#E9D5FF', gradient:'linear-gradient(135deg, #9333EA 0%, #6B21A8 100%)' },
-    Engineer: { bg:'#DCFCE7', color:'#16A34A', lightBg:'#F0FDF4', borderColor:'#86EFAC', gradient:'linear-gradient(135deg, #16A34A 0%, #15803D 100%)' },
-    Client:   { bg:'#DBEAFE', color:'#2563EB', lightBg:'#F0F9FF', borderColor:'#93C5FD', gradient:'linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%)' },
+    Admin:    { bg:'#FEE2E2', color:'#DC2626', lightBg:'#FEF2F2', borderColor:'#FCA5A5' },
+    Manager:  { bg:'#F3E8FF', color:'#9333EA', lightBg:'#FAF5FF', borderColor:'#E9D5FF' },
+    Engineer: { bg:'#DCFCE7', color:'#16A34A', lightBg:'#F0FDF4', borderColor:'#86EFAC' },
+    Client:   { bg:'#DBEAFE', color:'#2563EB', lightBg:'#F0F9FF', borderColor:'#93C5FD' },
   };
 
   return (
     <div className="admin-page">
-      <style>{`
-        @keyframes slideUp {
-          from { opacity: 0; transform: translateY(10px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .stat-card-hover:hover {
-          transform: translateY(-4px) !important;
-          box-shadow: 0 10px 25px rgba(0,0,0,0.15) !important;
-        }
-         .role-card-hover:hover {
-          transform: translateY(-2px) scale(1.01) !important;
-          box-shadow: 0 8px 16px rgba(0,0,0,0.12) !important;
-        }
-        .search-input:focus {
-          outline: none;
-          border-color: #4F46E5 !important;
-          box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
-        }
-      `}</style>
-
-      {/* Hero Banner - Header Only */}
-      <div className="admin-hero">
-        <div className="admin-hero-content">
-          <div className="admin-hero-top">
-            <div className="admin-hero-text">
-              <div className="admin-hero-label">ADMIN PANEL</div>
-              <h1>System Overview</h1>
-              <div className="admin-hero-desc">
-                Welcome back, <strong>{user?.name}</strong> — Full system control
-              </div>
-            </div>
-            <div className="admin-hero-actions">
-              <button className="admin-btn admin-btn-secondary" onClick={() => navigate('/admin/companies/new')}>
-                + New Company
-              </button>
-              <button className="admin-btn admin-btn-primary" onClick={() => navigate('/admin/users/new')}>
-                + Create User
-              </button>
-            </div>
-          </div>
+      <div className="admin-page-header">
+        <div>
+          <h1 className="admin-page-title">System overview</h1>
+          <p className="admin-page-sub">Welcome back, {user?.name}</p>
+        </div>
+        <div className="page-actions">
+          <button className="admin-btn" onClick={() => navigate('/admin/companies/new')}>
+            New company
+          </button>
+          <button className="admin-btn admin-btn-primary" onClick={() => navigate('/admin/users/new')}>
+            Create user
+          </button>
         </div>
       </div>
 
-          {/* Stats Grid - Separate Section */}
-          <div className="admin-stats-grid">
-            {[
-              {label:'Companies', value:stats.totalCompanies||0, icon:'companies'},
-              {label:'Total Users', value:stats.totalUsers||0, icon:'users'},
-              {label:'In Progress', value:stats.inProgressTickets||0, icon:'tickets'},
-              {label:'Total Tickets', value:stats.totalTickets||0, icon:'overdue'},
-              {label:'Overdue', value:stats.overdueTickets||0, icon:'engineers'},
-            ].map(card => {
-              const colors = statCardColors[card.icon];
-              return (
-              <div key={card.label} className="admin-stat-item stat-card-hover" style={{
-                transition: 'all 0.3s ease',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-                background: colors.bg,
-                border: '1px solid rgba(0, 0, 0, 0.2)',
-                borderRadius: '12px',
-                padding: '20px 24px',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
-              }}>
-                  {/* Label */}
-                  <div className="admin-stat-label" style={{
-                    color: colors.textColor, 
-                    fontSize: '11px', 
-                    fontWeight: '600',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.07em',
-                  }}>
-                    {card.label}
-                  </div>
-                  
-                  {/* Value */}
-                  <div className="admin-stat-value" style={{
-                    color: colors.textColor, 
-                    fontSize: '32px', 
-                    fontWeight: '700',
-                    lineHeight: 1,
-                  }}>
-                    {card.value}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      <StatStrip
+        items={[
+          { label: 'Total tickets', tone: 'indigo', value: stats.totalTickets || 0, to: '/admin/tickets' },
+          { label: 'In progress', tone: 'violet', value: stats.inProgressTickets || 0, to: '/admin/tickets' },
+          { label: 'Overdue', value: stats.overdueTickets || 0, alert: true, to: '/admin/tickets' },
+          { label: 'Companies', tone: 'teal', value: stats.totalCompanies || 0, to: '/admin/companies' },
+          { label: 'Users', tone: 'blue', value: stats.totalUsers || 0, to: '/admin/users' },
+        ]}
+      />
 
       {/* Role Distribution - Compact (no progress bar) */}
       <div className="admin-card">
-        <h2 style={{ fontSize:'18px', fontWeight:'700', color:'#1E293B', marginBottom:'14px', margin:0 }}>
-          User Role Distribution
+        <h2 style={{ fontSize:'18px', fontWeight:'700', color:'#1E293B', margin:'0 0 14px' }}>
+          Users by role
         </h2>
 
         <div
@@ -213,7 +139,7 @@ export default function AdminDashboard() {
           style={{ gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:'10px', marginBottom:0 }}
         >
           {[
-            { role:'Admin', count:stats.adminCount || 1 },
+            { role:'Admin', count:stats.adminCount || 0 },
             { role:'Manager', count:stats.managerCount || 0 },
             { role:'Engineer', count:stats.engineerCount || 0 },
             { role:'Client', count:stats.clientCount || 0 },
@@ -230,7 +156,6 @@ export default function AdminDashboard() {
                   padding:'10px',
                   cursor:'pointer',
                   transition:'all 0.2s ease',
-                  boxShadow:'0 1px 4px rgba(0,0,0,0.08)',
                 }}
                 onClick={() => navigate('/admin/users')}
               >
@@ -239,7 +164,7 @@ export default function AdminDashboard() {
                     style={{
                       width:'28px',
                       height:'28px',
-                      background:colors.gradient,
+                      background:colors.color,
                       borderRadius:'8px',
                       color:'#FFFFFF',
                       display:'flex',
@@ -273,7 +198,7 @@ export default function AdminDashboard() {
               Recent Users
             </h2>
             <button className="admin-link-btn" onClick={() => navigate('/admin/users')}>
-              View all →
+              View all
             </button>
           </div>
 
@@ -291,7 +216,7 @@ export default function AdminDashboard() {
                 fontSize: '12px',
                 border: '1px solid #E5E7EB',
                 borderRadius: '6px',
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'inherit',
                 transition: 'all 0.2s ease',
                 boxSizing: 'border-box'
               }}
@@ -305,7 +230,7 @@ export default function AdminDashboard() {
                 fontSize: '12px',
                 border: '1px solid #E5E7EB',
                 borderRadius: '6px',
-                fontFamily: 'Poppins, sans-serif',
+                fontFamily: 'inherit',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
                 boxSizing: 'border-box'
@@ -374,7 +299,7 @@ export default function AdminDashboard() {
               Registered Companies
             </h2>
             <button className="admin-link-btn" onClick={() => navigate('/admin/companies')}>
-              View all →
+              View all
             </button>
           </div>
 
@@ -392,7 +317,7 @@ export default function AdminDashboard() {
               border: '1px solid #E5E7EB',
               borderRadius: '6px',
               marginBottom: '14px',
-              fontFamily: 'Poppins, sans-serif',
+              fontFamily: 'inherit',
               boxSizing: 'border-box',
               transition: 'all 0.2s ease'
             }}
@@ -424,7 +349,7 @@ export default function AdminDashboard() {
                 onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
               >
                 <div style={{width:'34px', height:'34px', borderRadius:'8px',
-                  background:'linear-gradient(135deg,#4F46E5,#0EA5E9)', display:'flex',
+                  background:'var(--brand)', display:'flex',
                   alignItems:'center', justifyContent:'center', fontSize:'13px',
                   fontWeight:'700', color:'#fff', flexShrink:0}}>
                   {c.CompanyName?.charAt(0)?.toUpperCase() || c.Name?.charAt(0)?.toUpperCase()}

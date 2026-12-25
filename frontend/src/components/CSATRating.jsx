@@ -149,8 +149,6 @@ const CSATRating = ({ ticketId, onSuccess, onError }) => {
             fontWeight: '700',
             color: '#6B7280',
             marginBottom: '8px',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em',
           }}>
             Your Feedback (Required - min 10 characters)
           </label>
@@ -219,7 +217,7 @@ const CSATRating = ({ ticketId, onSuccess, onError }) => {
             opacity: loading ? 0.8 : 1,
           }}
         >
-          {loading ? '⏳ Submitting...' : '✓ Submit Feedback'}
+          {loading ? 'Sending...' : 'Send feedback'}
         </button>
       </form>
     </div>

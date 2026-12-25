@@ -2,20 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
-
-const FRIENDLY_STATUS = {
-  'Open': 'We received your request',
-  'In Progress': 'Our team is working on it',
-  'Resolved': 'Solution has been provided',
-  'Closed': 'Issue completed'
-};
-
-const PRIORITY_COLORS = {
-  'Critical': '#EF4444',
-  'High': '#F59E0B',
-  'Medium': '#EAB308',
-  'Low': '#10B981',
-};
+import { FRIENDLY_STATUS, getStatusColor } from '../../constants/statusConfig';
+import { isFinished } from '../../utils/sla';
+import StatStrip from '../../components/ui/StatStrip';
+import { StatusBadge, SlaMeter } from '../../components/ui/TicketLabels';
 
 const getTicketId = (ticket) => ticket?.TicketId || ticket?.TicketID || ticket?.ticketId || null;
 const normalizeStatus = (statusName) => String(statusName || '')
@@ -25,19 +15,13 @@ const normalizeStatus = (statusName) => String(statusName || '')
   .replace(/\s+/g, ' ');
 
 const getStatusBucket = (ticket) => {
-  const statusId = Number(ticket?.StatusID);
-  if (statusId === 1) return 'open';
-  if (statusId === 2) return 'inProgress';
-  if (statusId === 3) return 'onHold';
-  if (statusId === 4) return 'resolved';
-  if (statusId === 5) return 'closed';
-
   const status = normalizeStatus(ticket?.StatusName);
   if (status === 'open') return 'open';
   if (status === 'in progress') return 'inProgress';
   if (status === 'on hold') return 'onHold';
   if (status === 'resolved') return 'resolved';
   if (status === 'closed') return 'closed';
+  if (status === 'reopened') return 'reopened';
   return 'open';
 };
 
@@ -50,17 +34,6 @@ const timeAgo = (date) => {
   if (mins < 60) return `${mins}m ago`;
   if (hrs < 24)  return `${hrs}h ago`;
   return `${days}d ago`;
-};
-
-const getSLA = (deadline, isOverdue, status) => {
-  if (isOverdue && ['Open', 'In Progress'].includes(status)) return { text: 'Overdue', color: '#EF4444', pct: 0 };
-  if (!deadline) return null;
-  const diff = new Date(deadline) - new Date();
-  if (diff <= 0) return { text: 'Overdue', color: '#EF4444', pct: 0 };
-  const hrs = Math.round(diff / 36e5);
-  if (hrs < 2)  return { text: `${hrs}h left`, color: '#EF4444', pct: 10 };
-  if (hrs < 8)  return { text: `${hrs}h left`, color: '#F59E0B', pct: 40 };
-  return { text: `${hrs}h left`, color: '#10B981', pct: 80 };
 };
 
 export default function PortalDashboard() {
@@ -93,11 +66,11 @@ export default function PortalDashboard() {
     acc.total += 1;
     acc[bucket] += 1;
     return acc;
-  }, { total: 0, open: 0, inProgress: 0, onHold: 0, resolved: 0, closed: 0 });
+  }, { total: 0, open: 0, inProgress: 0, onHold: 0, reopened: 0, resolved: 0, closed: 0 });
 
-  const openTickets = tickets.filter(t =>
-    ['open', 'inProgress'].includes(getStatusBucket(t))
-  );
+  const openTickets = tickets
+    .filter((ticket) => !isFinished(ticket))
+    .sort((a, b) => new Date(a.SLADeadline) - new Date(b.SLADeadline));
 
   const recentTickets = [...tickets]
     .sort((a, b) => new Date(b.CreatedAt) - new Date(a.CreatedAt))
@@ -128,7 +101,7 @@ export default function PortalDashboard() {
       <div className="portal-page-header">
         <div>
           <h1 className="portal-page-title">
-            Welcome back, {user?.name}!
+            Welcome back, {user?.name}
           </h1>
           <p className="portal-page-sub">
             Support overview for <strong>{user?.companyName || 'your company'}</strong>
@@ -136,41 +109,20 @@ export default function PortalDashboard() {
         </div>
         <button className="portal-btn-primary"
           onClick={() => navigate('/client/tickets/new')}>
-          + Raise New Ticket
+          Raise a ticket
         </button>
       </div>
 
-      {/* 5 Stat cards */}
-      <div className="portal-stats-row">
-        {[
-          { label:'Total Tickets', value:stats.total, sub:'All time', color:'#4F46E5', bgFrom:'#4F46E5', bgTo:'#4F46E5', filter:'all' },
-          { label:'Open', value:stats.open, sub:'Awaiting resolution', color:'#059669', bgFrom:'#059669', bgTo:'#059669', filter:'open' },
-          { label:'In Progress', value:stats.inProgress, sub:'Being worked on', color:'#3B82F6', bgFrom:'#3B82F6', bgTo:'#3B82F6', filter:'inProgress' },
-          { label:'On Hold', value:stats.onHold, sub:'Waiting for info', color:'#D97706', bgFrom:'#D97706', bgTo:'#D97706', filter:'onHold' },
-          { label:'Resolved / Closed', value:(stats.resolved + stats.closed), sub:'Completed', color:'#6B7280', bgFrom:'#6B7280', bgTo:'#6B7280', filter:'resolved' },
-        ].map(card => (
-          <div key={card.label} className="portal-stat-card"
-            onClick={() => navigate(`/client/tickets?status=${card.filter}`)}
-            style={{
-              borderTopColor: card.color,
-              background: `linear-gradient(135deg, ${card.bgFrom} 0%, ${card.bgTo} 100%)`,
-              cursor: 'pointer',
-              transition: 'all 0.3s ease',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'translateY(-4px)';
-              e.currentTarget.style.boxShadow = '0 12px 28px rgba(0, 0, 0, 0.28)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'translateY(0)';
-              e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,0,0,0.3)';
-            }}>
-            <div className="portal-stat-label">{card.label}</div>
-            <div className="portal-stat-value">{card.value}</div>
-            <div className="portal-stat-sub">{card.sub}</div>
-          </div>
-        ))}
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Total tickets', tone: 'indigo', value: stats.total, to: '/client/tickets?status=all' },
+          { label: 'Open', tone: 'blue', value: stats.open, hint: 'Waiting for an engineer to start', to: '/client/tickets?status=open' },
+          { label: 'In progress', tone: 'violet', value: stats.inProgress, hint: 'Being worked on', to: '/client/tickets?status=inProgress' },
+          { label: 'On hold', tone: 'amber', value: stats.onHold, hint: 'Waiting for information', to: '/client/tickets?status=onHold' },
+          { label: 'Reopened', tone: 'pink', value: stats.reopened, hint: 'Being worked on again', to: '/client/tickets?status=reopened' },
+          { label: 'Resolved or closed', tone: 'green', value: stats.resolved + stats.closed, to: '/client/tickets?status=resolved' },
+        ]}
+      />
 
       {/* SLA Countdown for open tickets */}
       {openTickets.length > 0 && (
@@ -179,7 +131,7 @@ export default function PortalDashboard() {
           <div style={{display:'flex',alignItems:'center',
             justifyContent:'space-between',marginBottom:'14px'}}>
             <div style={{fontSize:'15px',fontWeight:'700',color:'#1E293B'}}>
-              Active Tickets  SLA Status
+              Tickets we are working on
             </div>
             <button className="portal-link-btn"
               onClick={() => navigate('/client/tickets')}>
@@ -188,10 +140,9 @@ export default function PortalDashboard() {
           </div>
           <div style={{display:'flex',flexDirection:'column',gap:'10px'}}>
             {openTickets.slice(0,4).map(t => {
-              const sla = getSLA(t.SLADeadline, t.IsOverdue, t.StatusName);
               const ticketId = getTicketId(t);
               return (
-                <div key={ticketId || t.Title}
+                <div key={ticketId || t.Title} className="working-row"
                   onClick={() => ticketId && navigate(`/client/tickets/${ticketId}`)}
                   style={{display:'flex',alignItems:'center',gap:'12px',
                     padding:'12px 14px',background:'#F8FAFC',
@@ -200,36 +151,18 @@ export default function PortalDashboard() {
                   onMouseEnter={e => ticketId && (e.currentTarget.style.borderColor='#4F46E5')}
                   onMouseLeave={e => (e.currentTarget.style.borderColor='#E2E8F0')}>
 
-                  {/* Priority dot */}
-                  <div style={{width:'10px',height:'10px',borderRadius:'50%',
-                    background: PRIORITY_COLORS[t.PriorityName] || '#6B7280',
-                    flexShrink:0}} />
-
                   {/* Title */}
-                  <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize:'13px',fontWeight:'600',color:'#1E293B',
-                      whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
+                  <div className="working-row-title">
+                    <div style={{fontSize:'14px',fontWeight:'600',color:'var(--ink)'}}>
                       #{ticketId || '-'}  {t.Title}
                     </div>
                     <div style={{fontSize:'11px',color:'#6B7280',marginTop:'2px'}}>
-                      {t.StatusName}  {t.PriorityName}
+                      {t.PriorityName} priority
                     </div>
                   </div>
 
-                  {/* SLA pill */}
-                  {sla && (
-                    <div style={{flexShrink:0}}>
-                      <span style={{
-                        background: sla.color + '18',
-                        color: sla.color,
-                        border: `1px solid ${sla.color}40`,
-                        padding:'3px 10px',borderRadius:'999px',
-                        fontSize:'12px',fontWeight:'700',
-                      }}>
-                        {sla.text}
-                      </span>
-                    </div>
-                  )}
+                  <StatusBadge status={t.StatusName} />
+                  <SlaMeter ticket={t} />
                 </div>
               );
             })}
@@ -289,8 +222,6 @@ export default function PortalDashboard() {
                     e.currentTarget.style.transform = 'translateY(0)';
                   }}>
                   <div style={{display:'flex',alignItems:'center',gap:'8px',marginBottom:'4px'}}>
-                    <div style={{width:'8px',height:'8px',borderRadius:'50%',
-                      background: PRIORITY_COLORS[t.PriorityName] || '#9CA3AF'}} />
                     <span style={{flex:1,fontSize:'13px',fontWeight:'600',color:'#1E293B',
                       whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
                       #{ticketId || '-'}  {t.Title}
@@ -319,22 +250,25 @@ export default function PortalDashboard() {
           ) : (
             <div style={{display:'flex',flexDirection:'column',gap:'14px'}}>
               {[
-                { label:'Open', count:stats.open, color:'#10B981' },
-                { label:'In Progress', count:stats.inProgress, color:'#4F46E5' },
-                { label:'Resolved', count:stats.resolved, color:'#06B6D4' },
-                { label:'Closed', count:stats.closed, color:'#9CA3AF' },
+                { label: 'Open', count: stats.open },
+                { label: 'In Progress', count: stats.inProgress },
+                { label: 'On Hold', count: stats.onHold },
+                { label: 'Reopened', count: stats.reopened },
+                { label: 'Resolved', count: stats.resolved },
+                { label: 'Closed', count: stats.closed },
               ].map(item => {
+                const { dot } = getStatusColor(item.label);
                 const pct = stats.total > 0 ? Math.round((item.count/stats.total)*100) : 0;
                 return (
                   <div key={item.label}>
                     <div style={{display:'flex',justifyContent:'space-between',marginBottom:'5px',fontSize:'12px'}}>
                       <span style={{fontWeight:'600',color:'#374151'}}>{item.label}</span>
-                      <span style={{fontWeight:'700',color:item.color}}>
+                      <span style={{fontWeight:'600'}}>
                         {item.count} ({pct}%)
                       </span>
                     </div>
                     <div style={{height:'8px',background:'#F1F5F9',borderRadius:'999px',overflow:'hidden'}}>
-                      <div style={{height:'100%',width:`${pct}%`,background:item.color,
+                      <div style={{height:'100%',width:`${pct}%`,background:dot,
                         borderRadius:'999px',transition:'width 0.5s ease'}} />
                     </div>
                   </div>
@@ -354,7 +288,7 @@ export default function PortalDashboard() {
             Recent Activity
           </h3>
           <button className="portal-link-btn" onClick={() => navigate('/client/activity')}>
-            View all activity →
+            View all activity
           </button>
         </div>
 

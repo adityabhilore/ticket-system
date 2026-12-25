@@ -18,25 +18,26 @@ import useAuth from '../../hooks/useAuth';
 import reportService from '../../services/reportService';
 import ticketService from '../../services/ticketService';
 import { showError } from '../../utils/helpers';
+import { isOverdue, isFinished } from '../../utils/sla';
+import { STATUS_COLORS, PRIORITY_COLORS } from '../../constants/statusConfig';
+import StatStrip from '../../components/ui/StatStrip';
+import { StatusBadge, PriorityLabel, SlaMeter } from '../../components/ui/TicketLabels';
 import '../../styles/main.css';
 
-const STATUS_COLORS = {
-  Open: '#EF4444',
-  'In Progress': '#F59E0B',
-  'On Hold': '#EAB308',
-  Resolved: '#10B981',
-  Reopened: '#F59E0B',
-  Closed: '#6B7280',
-};
-
-const PRIORITY_COLORS = {
-  Critical: '#DC2626',
-  High: '#F59E0B',
-  Medium: '#3B82F6',
-  Low: '#10B981',
-};
-
 const PIE_COLORS = ['#EF4444', '#F59E0B', '#10B981', '#6B7280', '#8B5CF6'];
+
+/** One point per day, including days without tickets. */
+const fillLast7Days = (rows) => {
+  const counts = Object.fromEntries(
+    rows.map((row) => [new Date(row.date).toDateString(), Number(row.created) || 0])
+  );
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - 6 + index);
+    return { date: day.toISOString(), created: counts[day.toDateString()] || 0 };
+  });
+};
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -72,7 +73,7 @@ const Dashboard = () => {
           reportService.getRecentTickets().catch(() => []),
           reportService.getEngineerStats().catch(() => []),
         ]);
-        setTicketTrend(trend || []);
+        setTicketTrend(fillLast7Days(trend || []));
         setByStatus(status || []);
         setByPriority(priority || []);
         setRecentTickets(recent || []);
@@ -125,28 +126,20 @@ const Dashboard = () => {
     return value ? new Date(value) : null;
   };
 
-  const getTicketStatus = (ticket) => ticket?.StatusName || ticket?.status || '';
-  const isResolvedTicket = (ticket) => ['Resolved', 'Closed'].includes(getTicketStatus(ticket));
-  const isActiveTicket = (ticket) => ['Open', 'In Progress'].includes(getTicketStatus(ticket));
+  const isResolvedTicket = isFinished;
+  const isActiveTicket = (ticket) => !isResolvedTicket(ticket);
 
   const engineerResolvedTickets = engineerTickets.filter(isResolvedTicket);
   const engineerActiveTickets = engineerTickets.filter(isActiveTicket);
+  const engineerOverdueTickets = engineerTickets.filter((ticket) => isOverdue(ticket));
 
-  const isTicketOverdueFlag = (ticket) => {
-    const value = ticket?.IsOverdue;
-    const isOverdue = value === true || value === 1 || String(value).toLowerCase() === 'true';
-    return isOverdue;
-  };
+  const finishedOnTime = engineerResolvedTickets.filter(
+    (ticket) => new Date(ticket.UpdatedAt) <= new Date(ticket.SLADeadline)
+  ).length;
 
-  const engineerCompletedTickets = engineerResolvedTickets.length;
-  const engineerCompletedOnTime = engineerResolvedTickets.filter((ticket) => !isTicketOverdueFlag(ticket)).length;
-  const engineerSlaPercentage = engineerCompletedTickets > 0
-    ? ((engineerCompletedOnTime / engineerCompletedTickets) * 100)
-    : 0;
-
-  const displaySlaPercentage = user?.role === 'Engineer'
-    ? engineerSlaPercentage
-    : (parseFloat(stats?.slaReport?.SLAPercentage) || 0);
+  const nextTickets = [...engineerActiveTickets]
+    .sort((a, b) => new Date(a.SLADeadline) - new Date(b.SLADeadline))
+    .slice(0, 5);
 
   const now = new Date();
   const weekAgo = new Date(now);
@@ -163,69 +156,6 @@ const Dashboard = () => {
     return updatedAt && updatedAt >= monthStart;
   }).length;
 
-  const resolutionHours = engineerResolvedTickets
-    .map((ticket) => {
-      const createdAt = getTicketDate(ticket, 'CreatedAt');
-      const updatedAt = getTicketDate(ticket, 'UpdatedAt');
-      if (!createdAt || !updatedAt) return null;
-      const diff = (updatedAt.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
-      return diff > 0 ? diff : null;
-    })
-    .filter((value) => value !== null);
-
-  const averageResolutionHours = resolutionHours.length
-    ? (resolutionHours.reduce((sum, value) => sum + value, 0) / resolutionHours.length)
-    : 0;
-
-  const firstActionHoursList = engineerTickets
-    .map((ticket) => {
-      const createdAt = getTicketDate(ticket, 'CreatedAt');
-      const updatedAt = getTicketDate(ticket, 'UpdatedAt');
-      if (!createdAt || !updatedAt) return null;
-      const diff = (updatedAt.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
-      return diff > 0 ? diff : null;
-    })
-    .filter((value) => value !== null);
-
-  const averageFirstActionHours = firstActionHoursList.length
-    ? (firstActionHoursList.reduce((sum, value) => sum + value, 0) / firstActionHoursList.length)
-    : 0;
-
-  const priorityOrder = ['Critical', 'High', 'Medium', 'Low'];
-  const priorityHeatmapData = priorityOrder.map((priority) => {
-    const count = engineerActiveTickets.filter((ticket) => (ticket?.PriorityName || '') === priority).length;
-    const total = engineerActiveTickets.length || 1;
-    const percentage = Math.round((count / total) * 100);
-    return { priority, count, percentage };
-  });
-
-  const totalActiveHours = engineerActiveTickets.reduce((sum, ticket) => {
-    const createdAt = getTicketDate(ticket, 'CreatedAt');
-    if (!createdAt) return sum;
-    const diff = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
-    return sum + (diff > 0 ? diff : 0);
-  }, 0);
-
-  const slaUsagePercentages = engineerActiveTickets
-    .map((ticket) => {
-      const createdAt = getTicketDate(ticket, 'CreatedAt');
-      const slaDeadline = getTicketDate(ticket, 'SLADeadline');
-      if (!createdAt || !slaDeadline) return null;
-      const totalWindow = slaDeadline.getTime() - createdAt.getTime();
-      if (totalWindow <= 0) return null;
-      const used = now.getTime() - createdAt.getTime();
-      return Math.max(0, Math.min(200, (used / totalWindow) * 100));
-    })
-    .filter((value) => value !== null);
-
-  const averageSlaUsage = slaUsagePercentages.length
-    ? (slaUsagePercentages.reduce((sum, value) => sum + value, 0) / slaUsagePercentages.length)
-    : 0;
-
-  const nearestDeadlineTicket = engineerActiveTickets
-    .filter((ticket) => getTicketDate(ticket, 'SLADeadline'))
-    .sort((a, b) => getTicketDate(a, 'SLADeadline') - getTicketDate(b, 'SLADeadline'))[0];
-
   if (loading) {
     return <div className="spinner">Loading...</div>;
   }
@@ -236,7 +166,7 @@ const Dashboard = () => {
         <div className="page-header">
           <div>
             <h1 className="page-title">Dashboard</h1>
-            <p className="page-welcome">Welcome back, {user?.name}!</p>
+            <p className="page-welcome">Welcome back, {user?.name}</p>
           </div>
         </div>
 
@@ -249,312 +179,74 @@ const Dashboard = () => {
       {/* Non-Manager View */}
       {stats && user?.role !== 'Manager' && (
         <>
-          <div className="stat-cards-row">
-            <div className="stat-card total">
-              <div className="stat-card-label">Total Tickets</div>
-              <div className="stat-card-value">
-                {user?.role === 'Engineer'
-                  ? engineerTickets.length
-                  : (parseInt(stats?.ticketStats?.TotalTickets) || 0)}
-              </div>
-              <div className="stat-card-sub">All time</div>
-            </div>
-            <div className="stat-card open">
-              <div className="stat-card-label">Open Tickets</div>
-              <div className="stat-card-value">
-                {user?.role === 'Engineer'
-                  ? engineerTickets.filter((ticket) => ['Open', 'In Progress'].includes(ticket?.StatusName || '')).length
-                  : (parseInt(stats?.ticketStats?.OpenTickets) || 0)}
-              </div>
-              <div className="stat-card-sub">In progress</div>
-            </div>
-            <div className="stat-card overdue">
-              <div className="stat-card-label">Overdue</div>
-              <div className="stat-card-value">
-                {user?.role === 'Engineer'
-                  ? engineerTickets.filter((ticket) => Boolean(ticket?.IsOverdue)).length
-                  : (parseInt(stats?.ticketStats?.OverdueTickets) || 0)}
-              </div>
-              <div className="stat-card-sub">SLA breached</div>
-            </div>
-            <div className="stat-card closed">
-              <div className="stat-card-label">Closed Tickets</div>
-              <div className="stat-card-value">
-                {user?.role === 'Engineer'
-                  ? engineerTickets.filter((ticket) => ['Resolved', 'Closed'].includes(ticket?.StatusName || '')).length
-                  : (parseInt(stats?.ticketStats?.ClosedTickets) || 0)}
-              </div>
-              <div className="stat-card-sub">Completed</div>
-            </div>
-          </div>
+          <StatStrip
+            items={[
+              { label: 'My tickets', tone: 'indigo', value: engineerTickets.length, to: '/tickets' },
+              { label: 'Still open', tone: 'blue', value: engineerTickets.length - engineerResolvedTickets.length },
+              { label: 'Overdue', value: engineerOverdueTickets.length, alert: true },
+              { label: 'Resolved or closed', tone: 'green', value: engineerResolvedTickets.length },
+            ]}
+          />
 
-          {/* SLA Compliance Card */}
           <div className="card">
             <div className="card-header">
-              <div>
-                <h2 className="card-title">SLA Compliance</h2>
-                <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '13px' }}>Overall ticket resolution performance</p>
-              </div>
+              <h2 className="card-title">Work on these next</h2>
+              <button type="button" className="row-action" onClick={() => navigate('/tickets')}>View all my tickets</button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '24px' }}>
-              <div style={{ paddingRight: '16px', borderRight: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>Compliance Rate</div>
-                <div style={{ fontSize: '40px', fontWeight: '700', color: 'var(--success)' }}>
-                  {displaySlaPercentage.toFixed(1)}%
-                </div>
-              </div>
-              <div style={{ paddingRight: '16px', borderRight: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>Avg Resolution Time</div>
-                <div style={{ fontSize: '32px', fontWeight: '700', color: 'var(--text-primary)' }}>
-                  {user?.role === 'Engineer' ? averageResolutionHours.toFixed(1) : '—'}h
-                </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  hours to complete
-                </div>
-              </div>
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '8px' }}>Avg First Response</div>
-                <div style={{ fontSize: '32px', fontWeight: '700', color: 'var(--info)' }}>
-                  {user?.role === 'Engineer' ? averageFirstActionHours.toFixed(1) : '—'}h
-                </div>
-                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  time to respond
-                </div>
-              </div>
-            </div>
+            <table className="ticket-table ticket-table-stack">
+              <tbody>
+                {nextTickets.map((ticket) => (
+                  <tr key={ticket.TicketID} onClick={() => navigate(`/tickets/${ticket.TicketID}`)}>
+                    <td className="ticket-id">#{ticket.TicketID}</td>
+                    <td className="ticket-cell">
+                      <button type="button" className="ticket-title">{ticket.Title}</button>
+                      <div className="ticket-meta">{ticket.CompanyName}</div>
+                    </td>
+                    <td><PriorityLabel priority={ticket.PriorityName} /></td>
+                    <td><StatusBadge status={ticket.StatusName} /></td>
+                    <td><SlaMeter ticket={ticket} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {nextTickets.length === 0 && <p className="report-empty">You have no open tickets.</p>}
           </div>
 
-          {user?.role === 'Engineer' && (
-            <>
-              <div className="dashboard-charts-row">
-                <div className="card chart-card">
-                  <div className="card-header">
-                    <div>
-                      <h2 className="card-title">Performance Analytics</h2>
-                      <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '13px' }}>Resolution trends over time</p>
-                    </div>
+          <div className="dashboard-charts-row">
+            <div className="card">
+              <h2 className="card-title">Open tickets by priority</h2>
+              <dl className="fact-list">
+                {['Critical', 'High', 'Medium', 'Low'].map((priority) => (
+                  <div key={priority}>
+                    <dt><PriorityLabel priority={priority} /></dt>
+                    <dd>{engineerActiveTickets.filter((ticket) => ticket.PriorityName === priority).length}</dd>
                   </div>
-                  <div style={{ height: '220px', marginTop: '16px' }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={[
-                          { name: '7 Days', value: resolvedThisWeek, fill: '#4F46E5' },
-                          { name: 'This Month', value: resolvedThisMonth, fill: '#10B981' },
-                        ]}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                        <XAxis dataKey="name" />
-                        <YAxis />
-                        <Tooltip 
-                          contentStyle={{ background: 'transparent', border: 'none' }}
-                          cursor={false}
-                        />
-                        <Bar dataKey="value" fill="#4F46E5" radius={[8, 8, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '16px' }}>
-                    <div style={{ padding: '12px', background: 'var(--primary-light)', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' }}>7 Days Resolved</div>
-                      <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--primary)', marginTop: '4px' }}>{resolvedThisWeek}</div>
-                    </div>
-                    <div style={{ padding: '12px', background: '#ECFDF5', borderRadius: '8px' }}>
-                      <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' }}>This Month</div>
-                      <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--success)', marginTop: '4px' }}>{resolvedThisMonth}</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="card chart-card">
-                  <div className="card-header">
-                    <div>
-                      <h2 className="card-title">Priority Heatmap</h2>
-                      <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '13px' }}>Active tickets by severity</p>
-                    </div>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' }}>
-                    {priorityHeatmapData.map((item) => {
-                      const heatOpacity = Math.max(0.12, Math.min(0.92, item.percentage / 100));
-                      const tileColor = PRIORITY_COLORS[item.priority] || '#4F46E5';
-                      return (
-                        <div
-                          key={item.priority}
-                          style={{
-                            borderRadius: '10px',
-                            border: `1px solid ${tileColor}55`,
-                            background: `${tileColor}${Math.round(heatOpacity * 255).toString(16).padStart(2, '0')}`,
-                            padding: '12px',
-                            minHeight: '86px',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                          }}
-                        >
-                          <div style={{ fontSize: '12px', fontWeight: 700, color: '#111827' }}>{item.priority}</div>
-                          <div style={{ fontSize: '24px', fontWeight: 800, lineHeight: 1, color: '#111827' }}>{item.count}</div>
-                          <div style={{ fontSize: '11px', color: '#1F2937' }}>Heat: {item.percentage}%</div>
-                        </div>
-                      );
-                    })}
-                    <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)' }}>
-                      <span>Low intensity</span>
-                      <span>High intensity</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="card">
-                <div className="card-header">
-                  <div>
-                    <h2 className="card-title">Time Tracking & Effort</h2>
-                    <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '13px' }}>Live effort and SLA consumption</p>
-                  </div>
-                  <button className="quick-action-btn" onClick={() => navigate('/tickets')} style={{ padding: '8px 12px' }}>
-                    View My Queue
-                  </button>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px' }}>
-                  <div style={{ padding: '16px', background: '#ECFDF5', borderRadius: '12px', border: '1px solid #D1FAE5' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Active Workload</div>
-                    <div style={{ fontSize: '32px', fontWeight: '700', color: 'var(--success)', marginTop: '8px' }}>{totalActiveHours.toFixed(1)}h</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>Total age of active tickets</div>
-                  </div>
-                  <div style={{ padding: '16px', background: averageSlaUsage > 100 ? '#FEE2E2' : '#FEF3C7', borderRadius: '12px', border: averageSlaUsage > 100 ? '1px solid #FECACA' : '1px solid #FDE68A' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg SLA Usage</div>
-                    <div style={{ fontSize: '32px', fontWeight: '700', color: averageSlaUsage > 100 ? '#DC2626' : '#D97706', marginTop: '8px' }}>{averageSlaUsage.toFixed(0)}%</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
-                      {averageSlaUsage > 100 ? '⚠️ Over limit!' : 'On track'}
-                    </div>
-                  </div>
-                  <div style={{ padding: '16px', background: '#EEF2FF', borderRadius: '12px', border: '1px solid #E0E7FF' }}>
-                    <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Next Deadline</div>
-                    <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--primary)', marginTop: '8px' }}>
-                      {nearestDeadlineTicket ? `#${nearestDeadlineTicket.TicketID || nearestDeadlineTicket.TicketId}` : '—'}
-                    </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px' }}>
-                      {nearestDeadlineTicket ? formatDateTime(nearestDeadlineTicket.SLADeadline) : 'No active SLA'}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* NEW FEATURE: Top Overdue Tickets */}
-              <div className="card">
-                <div className="card-header">
-                  <div>
-                    <h2 className="card-title">Overdue Tickets</h2>
-                    <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '13px' }}>Most overdue items</p>
-                  </div>
-                </div>
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '2px solid var(--border)' }}>
-                        <th style={{ textAlign: 'left', padding: '12px', fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' }}>Ticket</th>
-                        <th style={{ textAlign: 'left', padding: '12px', fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' }}>Priority</th>
-                        <th style={{ textAlign: 'left', padding: '12px', fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' }}>Overdue By</th>
-                        <th style={{ textAlign: 'left', padding: '12px', fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' }}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {engineerTickets
-                        .filter(t => Boolean(t?.IsOverdue) && ['Open', 'In Progress'].includes(t?.StatusName))
-                        .sort((a, b) => new Date(b.SLADeadline) - new Date(a.SLADeadline))
-                        .slice(0, 5)
-                        .map((ticket) => {
-                          const overdueHours = ((new Date() - new Date(ticket.SLADeadline)) / (1000 * 60 * 60)).toFixed(1);
-                          return (
-                            <tr key={ticket.TicketID} style={{ borderBottom: '1px solid var(--border)' }}>
-                              <td style={{ padding: '12px', fontSize: '13px', fontWeight: '600', color: 'var(--primary)' }}>#{ticket.TicketID}</td>
-                              <td style={{ padding: '12px', fontSize: '12px' }}>
-                                <span style={{ 
-                                  padding: '4px 8px', 
-                                  borderRadius: '4px',
-                                  background: ticket.PriorityName === 'Critical' ? '#FEE2E2' : ticket.PriorityName === 'High' ? '#FEF3C7' : '#EEF2FF',
-                                  color: ticket.PriorityName === 'Critical' ? '#DC2626' : ticket.PriorityName === 'High' ? '#D97706' : '#3B82F6',
-                                  fontWeight: '600',
-                                  fontSize: '11px'
-                                }}>
-                                  {ticket.PriorityName}
-                                </span>
-                              </td>
-                              <td style={{ padding: '12px', fontSize: '13px', fontWeight: '600', color: '#DC2626' }}>{overdueHours}h</td>
-                              <td style={{ padding: '12px' }}>
-                                <button 
-                                  onClick={() => navigate(`/tickets/${ticket.TicketID}`)}
-                                  style={{
-                                    padding: '6px 12px',
-                                    background: 'var(--primary)',
-                                    color: 'white',
-                                    border: 'none',
-                                    borderRadius: '6px',
-                                    cursor: 'pointer',
-                                    fontSize: '12px',
-                                    fontWeight: '600'
-                                  }}
-                                >
-                                  Open
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                  {engineerTickets.filter(t => Boolean(t?.IsOverdue) && ['Open', 'In Progress'].includes(t?.StatusName)).length === 0 && (
-                    <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                      ✅ No overdue tickets! Great work!
-                    </div>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
+                ))}
+              </dl>
+            </div>
+            <div className="card">
+              <h2 className="card-title">Finished tickets</h2>
+              <dl className="fact-list">
+                <div><dt>Last 7 days</dt><dd>{resolvedThisWeek}</dd></div>
+                <div><dt>This month</dt><dd>{resolvedThisMonth}</dd></div>
+                <div><dt>Finished on time</dt><dd>{finishedOnTime} of {engineerResolvedTickets.length}</dd></div>
+              </dl>
+            </div>
+          </div>
         </>
       )}
 
       {/* Manager View - Enhanced Dashboard */}
       {stats && user?.role === 'Manager' && (
         <>
-          {/* Overdue Alert Banner */}
-          {getTotalOverdue() > 0 && (
-            <div className="overdue-banner">
-              <div className="overdue-banner-icon">⚠️</div>
-              <div className="overdue-banner-text">
-                <strong>{getTotalOverdue()} ticket{getTotalOverdue() > 1 ? 's have' : ' has'} breached SLA</strong>
-                <span>Immediate attention required</span>
-              </div>
-              <button className="overdue-banner-btn" onClick={() => navigate('/overdue')}>
-                View Overdue Tickets →
-              </button>
-            </div>
-          )}
-
-          {/* Stat Cards Row */}
-          <div className="stat-cards-row">
-            <div className="stat-card total">
-              <div className="stat-card-label">Total Companies</div>
-              <div className="stat-card-value">{Array.isArray(stats) ? stats.length : 0}</div>
-              <div className="stat-card-sub">Active</div>
-            </div>
-            <div className="stat-card open">
-              <div className="stat-card-label">Total Tickets</div>
-              <div className="stat-card-value">{getTotalTickets()}</div>
-              <div className="stat-card-sub">Across all companies</div>
-            </div>
-            <div className="stat-card overdue">
-              <div className="stat-card-label">Overdue Tickets</div>
-              <div className="stat-card-value">{getTotalOverdue()}</div>
-              <div className="stat-card-sub">SLA breached</div>
-            </div>
-            <div className="stat-card closed">
-              <div className="stat-card-label">Closed Tickets</div>
-              <div className="stat-card-value">{getTotalClosed()}</div>
-              <div className="stat-card-sub">Completed</div>
-            </div>
-          </div>
+          <StatStrip
+            items={[
+              { label: 'Total tickets', tone: 'indigo', value: getTotalTickets(), to: '/tickets' },
+              { label: 'Overdue', value: getTotalOverdue(), alert: true, to: '/overdue' },
+              { label: 'Closed', tone: 'green', value: getTotalClosed() },
+              { label: 'Active companies', tone: 'teal', value: Array.isArray(stats) ? stats.length : 0 },
+            ]}
+          />
 
           {/* Charts Row */}
           <div className="dashboard-charts-row">
@@ -578,6 +270,7 @@ const Dashboard = () => {
                         axisLine={{ stroke: '#E5E7EB' }}
                       />
                       <YAxis
+                        allowDecimals={false}
                         tick={{ fontSize: 12, fill: '#6B7280' }}
                         axisLine={{ stroke: '#E5E7EB' }}
                       />
@@ -591,6 +284,7 @@ const Dashboard = () => {
                         }}
                       />
                       <Line
+                        isAnimationActive={false}
                         type="monotone"
                         dataKey="created"
                         stroke="#4F46E5"
@@ -620,6 +314,7 @@ const Dashboard = () => {
                     <ResponsiveContainer width="100%" height={180}>
                       <PieChart>
                         <Pie
+                          isAnimationActive={false}
                           data={byStatus}
                           cx="50%"
                           cy="50%"
@@ -632,7 +327,7 @@ const Dashboard = () => {
                           {byStatus.map((entry, index) => (
                             <Cell
                               key={`cell-${index}`}
-                              fill={STATUS_COLORS[entry.status] || PIE_COLORS[index % PIE_COLORS.length]}
+                              fill={STATUS_COLORS[entry.status]?.dot || PIE_COLORS[index % PIE_COLORS.length]}
                             />
                           ))}
                         </Pie>
@@ -673,7 +368,7 @@ const Dashboard = () => {
                               width: '8px',
                               height: '8px',
                               borderRadius: '2px',
-                              background: STATUS_COLORS[entry.status] || PIE_COLORS[index % PIE_COLORS.length],
+                              background: STATUS_COLORS[entry.status]?.dot || PIE_COLORS[index % PIE_COLORS.length],
                               flexShrink: 0
                             }}/>
                             <div>
@@ -709,6 +404,7 @@ const Dashboard = () => {
                       <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" horizontal={false} />
                       <XAxis
                         type="number"
+                        allowDecimals={false}
                         tick={{ fontSize: 12, fill: '#6B7280' }}
                         axisLine={{ stroke: '#E5E7EB' }}
                       />
@@ -727,11 +423,11 @@ const Dashboard = () => {
                           fontSize: '13px',
                         }}
                       />
-                      <Bar dataKey="count" radius={[0, 4, 4, 0]}>
+                      <Bar isAnimationActive={false} dataKey="count" radius={[0, 4, 4, 0]}>
                         {byPriority.map((entry, index) => (
                           <Cell
                             key={`cell-${index}`}
-                            fill={PRIORITY_COLORS[entry.priority] || '#4F46E5'}
+                            fill={PRIORITY_COLORS[entry.priority]?.dot || '#4F46E5'}
                           />
                         ))}
                       </Bar>
@@ -803,17 +499,15 @@ const Dashboard = () => {
                     >
                       <div className="recent-ticket-header">
                         <span className="recent-ticket-id">#{ticket.TicketID}</span>
-                        <span className={`badge badge-${ticket.StatusName?.toLowerCase().replace(' ', '-') || 'neutral'}`}>
-                          {ticket.StatusName}
-                        </span>
+                        <StatusBadge status={ticket.StatusName} />
                       </div>
                       <div className="recent-ticket-title">{ticket.Title}</div>
                       <div className="recent-ticket-meta">
                         <span>{ticket.CompanyName}</span>
                         <span>•</span>
                         <span>{formatDateTime(ticket.CreatedAt)}</span>
-                        {ticket.IsOverdue && ['Open', 'In Progress'].includes(ticket?.StatusName) ? (
-                          <span className="badge badge-danger" style={{ marginLeft: '8px', padding: '2px 6px', fontSize: '10px' }}>OVERDUE</span>
+                        {ticket.IsOverdue ? (
+                          <span className="badge badge-danger" style={{ marginLeft: '8px', padding: '2px 6px', fontSize: '11px' }}>Overdue</span>
                         ) : null}
                       </div>
                     </div>

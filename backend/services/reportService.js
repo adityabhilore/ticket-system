@@ -45,6 +45,7 @@ const getTicketStats = async (companyId) => {
 /**
  * Get SLA compliance report
  */
+/** Without a companyId, the report covers every company. */
 const getSLAComplianceReport = async (companyId) => {
   const result = await query(
     `SELECT
@@ -54,8 +55,11 @@ const getSLAComplianceReport = async (companyId) => {
       SUM(CASE WHEN t.SLADeadline < NOW() AND s.Name NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS OverdueCount
      FROM Tickets t
      JOIN Status s ON t.StatusID = s.StatusID
-       WHERE t.CompanyID = ? AND IFNULL(t.IsDeleted, 0) = 0`,
-    [companyId]
+       JOIN Companies c ON t.CompanyID = c.CompanyID
+     WHERE (? IS NULL OR t.CompanyID = ?)
+       AND IFNULL(t.IsDeleted, 0) = 0
+       AND IFNULL(c.IsDeleted, 0) = 0`,
+    [companyId ?? null, companyId ?? null]
   );
 
   const data = result[0][0] || {};
@@ -111,7 +115,7 @@ const getEngineerPerformance = async (companyId) => {
       u.Name,
       COUNT(*) AS TotalAssigned,
       SUM(CASE WHEN t.StatusID = 5 THEN 1 ELSE 0 END) AS Closed,
-      SUM(CASE WHEN t.SLADeadline < NOW() AND t.StatusID != 5 THEN 1 ELSE 0 END) AS Overdue
+      SUM(CASE WHEN t.SLADeadline < NOW() AND t.StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) AS Overdue
      FROM Tickets t
      JOIN Users u ON t.AssignedTo = u.UserID
      WHERE t.CompanyID = ?
@@ -172,21 +176,24 @@ const getAllTicketsByStatus = async () => {
     `SELECT s.Name AS status, COUNT(t.TicketID) AS count
      FROM Status s
       LEFT JOIN Tickets t ON t.StatusID = s.StatusID AND IFNULL(t.IsDeleted, 0) = 0
-     GROUP BY s.StatusID, s.Name`
+     GROUP BY s.StatusID, s.Name
+     ORDER BY s.StatusID`
   );
 
   return result[0] || [];
 };
 
 /**
- * Get ticket counts by priority (all companies)
+ * Get open ticket counts by priority (all companies)
  */
 const getAllTicketsByPriority = async () => {
   const result = await query(
     `SELECT p.Name AS priority, COUNT(t.TicketID) AS count
      FROM Priority p
-      LEFT JOIN Tickets t ON t.PriorityID = p.PriorityID AND IFNULL(t.IsDeleted, 0) = 0
-     GROUP BY p.PriorityID, p.Name`
+      LEFT JOIN Tickets t ON t.PriorityID = p.PriorityID
+        AND t.StatusID NOT IN (4, 5) AND IFNULL(t.IsDeleted, 0) = 0
+     GROUP BY p.PriorityID, p.Name
+     ORDER BY p.PriorityID`
   );
 
   return result[0] || [];
@@ -250,10 +257,10 @@ const getManagerDashboard = async () => {
     `SELECT 
       c.CompanyID,
       c.Name,
-      COUNT(*) AS TotalTickets,
-      SUM(CASE WHEN t.StatusID IN (1, 2) THEN 1 ELSE 0 END) AS OpenTickets,
+      COUNT(t.TicketID) AS TotalTickets,
+      SUM(CASE WHEN t.StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) AS OpenTickets,
       SUM(CASE WHEN t.StatusID = 5 THEN 1 ELSE 0 END) AS ClosedTickets,
-      SUM(CASE WHEN t.SLADeadline < NOW() AND t.StatusID != 5 THEN 1 ELSE 0 END) AS OverdueTickets
+      SUM(CASE WHEN t.SLADeadline < NOW() AND t.StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) AS OverdueTickets
      FROM Companies c
         LEFT JOIN Tickets t ON c.CompanyID = t.CompanyID AND IFNULL(t.IsDeleted, 0) = 0
         WHERE c.Status = 'Active' AND IFNULL(c.IsDeleted, 0) = 0

@@ -240,7 +240,7 @@ export default function AdminAuditLogs() {
                             padding: '10px 12px',
                             cursor: 'pointer',
                             backgroundColor: columnFilters[keyName] === opt ? '#F3F4F6' : '#fff',
-                            borderLeft: columnFilters[keyName] === opt ? '4px solid #3B82F6' : '4px solid transparent',
+                            borderLeft: columnFilters[keyName] === opt ? '4px solid #4338CA' : '4px solid transparent',
                             color: columnFilters[keyName] === opt ? '#1F2937' : '#6B7280',
                             fontWeight: columnFilters[keyName] === opt ? '600' : '400',
                             fontSize: '14px',
@@ -296,16 +296,7 @@ export default function AdminAuditLogs() {
         <div style={{ position: 'relative' }}>
           <button
             onClick={() => setExportOpen(!exportOpen)}
-            style={{
-              padding: '10px 16px',
-              background: '#3B82F6',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              fontWeight: '500',
-            }}
+            className="admin-btn"
           >
             Export to CSV
           </button>

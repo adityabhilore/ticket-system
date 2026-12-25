@@ -2,16 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import api from '../../services/api';
-import { STATUS_STEPS } from '../../constants/statusConfig';
+import { notify } from '../../components/ui/Feedback';
+import { getSla } from '../../utils/sla';
+import { PriorityLabel, SlaMeter, StatusTracker } from '../../components/ui/TicketLabels';
 import CSATRating from '../../components/CSATRating';
 import { checkCanRate } from '../../services/csatService';
-
-const PRIORITY_COLORS = {
-  'Critical': { bg:'#FEE2E2', color:'#991B1B' },
-  'High':     { bg:'#FFEDD5', color:'#9A3412' },
-  'Medium':   { bg:'#FEF9C3', color:'#713F12' },
-  'Low':      { bg:'#F0FDF4', color:'#166534' },
-};
 
 const timeAgo = (date) => {
   const diff = new Date() - new Date(date);
@@ -65,8 +60,6 @@ export default function TicketDetail() {
       const commentsData = responseData?.comments || [];
       const auditLogsData = responseData?.auditLogs || [];
       
-      console.log('🎯 ticketData.TicketID =', ticketData?.TicketID);
-      console.log('🎯 ticketData object =', ticketData);
       
       // SET TICKET - this must work!
       setTicket(ticketData);
@@ -115,7 +108,7 @@ export default function TicketDetail() {
       setSelectedEngineer('');
       fetchAll();
     } catch(e) {
-      alert(e?.response?.data?.message || 'Failed to assign');
+      notify.error(e?.response?.data?.message || 'Failed to assign');
     } finally { setAssigning(false); }
   }
 
@@ -127,7 +120,7 @@ export default function TicketDetail() {
         { statusId: parseInt(statusId) });
       fetchAll();
     } catch(e) {
-      alert(e?.response?.data?.message || 'Failed to update status');
+      notify.error(e?.response?.data?.message || 'Failed to update status');
     } finally { setUpdatingStatus(false); }
   }
 
@@ -145,32 +138,20 @@ export default function TicketDetail() {
       setTimeout(()=>setCommentSuccess(false), 3000);
       fetchAll();
     } catch(e) {
-      alert(e?.response?.data?.message || 'Failed to post comment');
+      notify.error(e?.response?.data?.message || 'Failed to post comment');
     } finally { setCommentLoading(false); }
   }
-
-  const getSLA = () => {
-    if (!ticket?.SLADeadline) return null;
-    if (ticket.IsOverdue && ['Open', 'In Progress'].includes(ticket?.StatusName)) return { text:'Overdue', color:'#EF4444', pct:0 };
-    const diff = new Date(ticket.SLADeadline) - new Date();
-    if (diff<=0) return { text:'Overdue', color:'#EF4444', pct:0 };
-    const hrs = Math.round(diff/36e5);
-    const color = hrs<4?'#EF4444':hrs<12?'#F59E0B':'#10B981';
-    const pct = Math.min(100,
-      Math.round((diff/((ticket.SLAHours||24)*36e5))*100));
-    return { text:`${hrs}h remaining`, color, pct };
-  };
 
   if (loading) return (
     <div style={{display:'flex',alignItems:'center',justifyContent:'center',
       minHeight:'400px',color:'#9CA3AF',fontSize:'14px',
-      fontFamily:'Inter,sans-serif'}}>
+      fontFamily: 'inherit'}}>
       Loading ticket details...
     </div>
   );
 
   if (error) return (
-    <div style={{padding:'36px',textAlign:'center',fontFamily:'Inter,sans-serif'}}>
+    <div style={{padding:'36px',textAlign:'center',fontFamily: 'inherit'}}>
       <div style={{fontSize:'48px',marginBottom:'12px'}}>❌</div>
       <div style={{fontSize:'16px',fontWeight:'700',color:'#991B1B',
         marginBottom:'16px'}}>{error}</div>
@@ -183,14 +164,10 @@ export default function TicketDetail() {
     </div>
   );
 
-  const pc  = PRIORITY_COLORS[ticket?.PriorityName] || PRIORITY_COLORS['Low'];
-  const sla = getSLA();
-  const currentStepIndex = STATUS_STEPS.indexOf(ticket?.StatusName);
   const isClosed = ticket?.StatusName === 'Closed';
 
   return (
-    <div style={{padding:'32px 36px',fontFamily:'Inter,-apple-system,sans-serif',
-      background:'#F8FAFC',minHeight:'100vh'}}>
+    <div className="portal-page">
 
       {/* Back button */}
       <button onClick={()=>navigate(isAdmin ? '/admin/tickets' : '/tickets')}
@@ -216,20 +193,9 @@ export default function TicketDetail() {
             <span style={{fontSize:'13px',fontWeight:'700',color:'#4F46E5'}}>
               #{ticket?.TicketID}
             </span>
-            <span style={{background:pc.bg,color:pc.color,
-              padding:'3px 10px',borderRadius:'999px',
-              fontSize:'12px',fontWeight:'700'}}>
-              {ticket?.PriorityName}
-            </span>
-            {ticket?.IsOverdue && ['Open', 'In Progress'].includes(ticket?.StatusName) && (
-              <span style={{background:'#FEE2E2',color:'#991B1B',
-                padding:'3px 10px',borderRadius:'999px',
-                fontSize:'12px',fontWeight:'700'}}>
-                ⚠️ OVERDUE
-              </span>
-            )}
+            <PriorityLabel priority={ticket?.PriorityName} />
           </div>
-          <h1 style={{fontSize:'22px',fontWeight:'700',color:'#1E293B',
+          <h1 style={{fontSize:'26px',fontWeight:'600',color:'var(--ink)',lineHeight:1.25,
             margin:'0 0 6px'}}>
             {ticket?.Title}
           </h1>
@@ -254,7 +220,7 @@ export default function TicketDetail() {
               fontFamily: 'inherit',
             }}
           >
-            Open Activity Log ({auditLogs.length})
+            Activity log ({auditLogs.length})
           </button>
         </div>
 
@@ -265,7 +231,7 @@ export default function TicketDetail() {
               border:'none',borderRadius:'8px',fontSize:'13px',fontWeight:'700',
               cursor:'pointer',fontFamily:'inherit',
               boxShadow:'0 4px 12px rgba(79,70,229,0.3)'}}>
-            👤 Assign to Engineer
+            Assign to engineer
           </button>
         )}
         {canManualAssign && ticket?.AssignedToID && (
@@ -273,7 +239,7 @@ export default function TicketDetail() {
             style={{padding:'10px 18px',background:'#F3F4F6',color:'#374151',
               border:'1px solid #E5E7EB',borderRadius:'8px',fontSize:'13px',
               fontWeight:'600',cursor:'pointer',fontFamily:'inherit'}}>
-            🔄 Reassign Engineer
+            Reassign engineer
           </button>
         )}
       </div>
@@ -310,7 +276,7 @@ export default function TicketDetail() {
                 border:'none',borderRadius:'8px',fontSize:'13px',fontWeight:'700',
                 cursor:'pointer',fontFamily:'inherit',
                 opacity:assigning||!selectedEngineer?0.6:1}}>
-              {assigning?'Assigning...':'✓ Assign'}
+              {assigning?'Assigning...':'Assign'}
             </button>
             <button type="button" onClick={()=>setShowAssign(false)}
               style={{padding:'10px 14px',background:'#F3F4F6',color:'#374151',
@@ -326,7 +292,7 @@ export default function TicketDetail() {
       <div style={{background:'#fff',border:'1px solid #E2E8F0',
         borderRadius:'12px',padding:'20px 24px',marginBottom:'20px',
         boxShadow:'0 1px 3px rgba(0,0,0,0.04)'}}>
-        <div style={{display:'flex',alignItems:'center',
+        <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'10px',
           justifyContent:'space-between',marginBottom:'16px'}}>
           <div style={{fontSize:'14px',fontWeight:'700',color:'#1E293B'}}>
             Ticket Status
@@ -334,7 +300,7 @@ export default function TicketDetail() {
           {/* Engineer status update */}
           {isEngineer && !isClosed && (
             <div style={{display:'flex',alignItems:'center',gap:'8px'}}>
-              <span style={{fontSize:'12px',color:'#6B7280',fontWeight:'500'}}>
+              <span style={{fontSize:'12px',color:'#6B7280',fontWeight:'500',whiteSpace:'nowrap'}}>
                 Update status:
               </span>
               <select onChange={e=>handleStatusChange(e.target.value)}
@@ -345,11 +311,11 @@ export default function TicketDetail() {
                   background:'#fff',cursor:'pointer',fontWeight:'700',
                   color:'#059669',WebkitAppearance:'none',appearance:'none'}}>
                 <option value="" disabled>Change status...</option>
-                <option value="2">→ In Progress</option>
-                <option value="3">→ On Hold</option>
-                <option value="4">→ Resolved</option>
-                <option value="6">🔄 Reopened</option>
-                <option value="5">→ Closed</option>
+                <option value="2">In Progress</option>
+                <option value="3">On Hold</option>
+                <option value="4">Resolved</option>
+                <option value="6">Reopened</option>
+                <option value="5">Closed</option>
               </select>
               {updatingStatus && (
                 <span style={{fontSize:'12px',color:'#9CA3AF'}}>
@@ -361,7 +327,7 @@ export default function TicketDetail() {
           {/* Manager status update */}
           {isManager && !isClosed && (
             <div style={{display:'flex',alignItems:'center',gap:'8px'}}>
-              <span style={{fontSize:'12px',color:'#6B7280',fontWeight:'500'}}>
+              <span style={{fontSize:'12px',color:'#6B7280',fontWeight:'500',whiteSpace:'nowrap'}}>
                 Update status:
               </span>
               <select onChange={e=>handleStatusChange(e.target.value)}
@@ -376,77 +342,25 @@ export default function TicketDetail() {
                 <option value="2">In Progress</option>
                 <option value="3">On Hold</option>
                 <option value="4">Resolved</option>
-                <option value="6">🔄 Reopened</option>
+                <option value="6">Reopened</option>
                 <option value="5">Closed</option>
               </select>
             </div>
           )}
         </div>
 
-        {/* Visual step tracker */}
-        <div style={{display:'flex',alignItems:'center'}}>
-          {STATUS_STEPS.map((step,index)=>{
-            const isDone    = index <= currentStepIndex;
-            const isCurrent = index === currentStepIndex;
-            return (
-              <React.Fragment key={step}>
-                <div style={{display:'flex',flexDirection:'column',
-                  alignItems:'center',gap:'6px',flex:1}}>
-                  <div style={{width:'32px',height:'32px',borderRadius:'50%',
-                    background:isCurrent?'#4F46E5':isDone?'#10B981':'#F1F5F9',
-                    border:`3px solid ${isCurrent?'#4F46E5':isDone?'#10B981':'#E2E8F0'}`,
-                    display:'flex',alignItems:'center',justifyContent:'center',
-                    fontSize:'13px',fontWeight:'700',
-                    color:isDone||isCurrent?'#fff':'#9CA3AF',
-                    transition:'all 0.3s'}}>
-                    {isDone&&!isCurrent?'✓':index+1}
-                  </div>
-                  <div style={{fontSize:'11px',
-                    fontWeight:isCurrent?'700':'500',
-                    color:isCurrent?'#4F46E5':isDone?'#10B981':'#9CA3AF',
-                    textAlign:'center',whiteSpace:'nowrap'}}>
-                    {step}
-                  </div>
-                </div>
-                {index<STATUS_STEPS.length-1&&(
-                  <div style={{height:'3px',flex:1,
-                    background:index<currentStepIndex?'#10B981':'#E2E8F0',
-                    marginBottom:'18px',transition:'background 0.3s'}}/>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
+        <StatusTracker status={ticket?.StatusName} />
 
-        {/* SLA bar */}
-        {sla && (
-          <div style={{marginTop:'14px',padding:'10px 14px',
-            background:'#F8FAFC',borderRadius:'8px'}}>
-            <div style={{display:'flex',justifyContent:'space-between',
-              fontSize:'12px',marginBottom:'6px'}}>
-              <span style={{color:'#6B7280',fontWeight:'600'}}>
-                SLA Status
-              </span>
-              <span style={{fontWeight:'700',color:sla.color}}>
-                {sla.text}
-              </span>
-            </div>
-            <div style={{height:'6px',background:'#E2E8F0',
-              borderRadius:'999px',overflow:'hidden'}}>
-              <div style={{height:'100%',width:`${sla.pct}%`,
-                background:sla.color,borderRadius:'999px',
-                transition:'width 0.5s'}}/>
-            </div>
-          </div>
+        {getSla(ticket) && (
+          <div style={{ marginTop: '18px' }}><SlaMeter ticket={ticket} wide /></div>
         )}
       </div>
 
       {/* Two column layout */}
-      <div style={{display:'grid',gridTemplateColumns:'1fr 300px',
-        gap:'20px',alignItems:'start'}}>
+      <div className="split-layout">
 
         {/* LEFT — Description + Comments */}
-        <div style={{display:'flex',flexDirection:'column',gap:'16px'}}>
+        <div style={{display:'flex',flexDirection:'column',gap:'16px',minWidth:0}}>
 
           {/* Description */}
           <div style={{background:'#fff',border:'1px solid #E2E8F0',
@@ -472,13 +386,6 @@ export default function TicketDetail() {
             />
           )}
           
-          {/* Debug: Show if canRate is false to help diagnose */}
-          {!canRate && ticket?.TicketID && (
-            <div style={{fontSize:'12px',color:'#999',padding:'10px',marginBottom:'10px'}}>
-              {/* Rating not available for this ticket */}
-            </div>
-          )}
-
           {/* Comments */}
           <div style={{background:'#fff',border:'1px solid #E2E8F0',
             borderRadius:'12px',padding:'20px 24px',
@@ -522,8 +429,8 @@ export default function TicketDetail() {
                       <div style={{maxWidth:'78%'}}>
                         {c.IsInternal&&(
                           <div style={{fontSize:'10px',fontWeight:'700',
-                            color:'#92400E',textTransform:'uppercase',
-                            letterSpacing:'0.05em',marginBottom:'3px',
+                            color:'#92400E',
+                            marginBottom:'3px',
                             textAlign:isMe?'right':'left'}}>
                             Internal
                           </div>
@@ -614,7 +521,7 @@ export default function TicketDetail() {
                     style={{width:'100%',padding:'10px 13px',
                       border:`1.5px solid ${isInternal?'#FCD34D':'#E2E8F0'}`,
                       borderRadius:'8px',fontSize:'13px',
-                      fontFamily:'Inter,sans-serif',resize:'vertical',
+                      fontFamily: 'inherit',resize:'vertical',
                       minHeight:'80px',outline:'none',
                       boxSizing:'border-box',color:'#1E293B',
                       background:isInternal?'#FFFBEB':'#fff',
@@ -701,7 +608,7 @@ export default function TicketDetail() {
                     style={{width:'100%',padding:'10px 13px',
                       border:'1.5px solid #FCD34D',
                       borderRadius:'8px',fontSize:'13px',
-                      fontFamily:'Inter,sans-serif',resize:'vertical',
+                      fontFamily: 'inherit',resize:'vertical',
                       minHeight:'80px',outline:'none',
                       boxSizing:'border-box',color:'#1E293B',
                       background:'#FFFBEB',
@@ -739,7 +646,7 @@ export default function TicketDetail() {
 
           {/* Ticket info */}
           <div style={{background:'#fff',border:'1px solid #E2E8F0',
-            borderLeft:'4px solid #4F46E5',
+            
             borderRadius:'12px',padding:'18px',
             boxShadow:'0 4px 12px rgba(79, 70, 229, 0.12)'}}>
             <div style={{fontSize:'14px',fontWeight:'700',color:'#1E293B',
@@ -759,8 +666,7 @@ export default function TicketDetail() {
                 flexDirection:'column',gap:'2px',
                 padding:'8px 0',borderBottom:'1px solid #F8FAFC'}}>
                 <span style={{fontSize:'11px',fontWeight:'600',
-                  color:'#9CA3AF',textTransform:'uppercase',
-                  letterSpacing:'0.05em'}}>
+                  color:'#9CA3AF'}}>
                   {item.label}
                 </span>
                 <span style={{fontSize:'13px',fontWeight:'600',
