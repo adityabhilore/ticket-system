@@ -1,0 +1,111 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startTestApp, STATUS, TICKETS, USERS } = require('./helpers/testApp');
+
+let app;
+before(async () => { app = await startTestApp(); });
+after(() => app?.stop());
+
+const getTicket = (as, id) =>
+  app.request('GET', `/api/tickets/${id}`, { token: app.tokens[as] });
+const setStatus = (as, id, statusId) =>
+  app.request('PUT', `/api/tickets/${id}/status`, { token: app.tokens[as], body: { statusId } });
+
+test('people only see the tickets they should', async () => {
+  assert.equal((await getTicket('client', TICKETS.alpha)).status, 200);
+  assert.equal((await getTicket('client', TICKETS.beta)).status, 403);
+  assert.equal((await getTicket('engineer', TICKETS.alpha)).status, 200);
+  assert.equal((await getTicket('otherEngineer', TICKETS.alpha)).status, 403);
+  assert.equal((await getTicket('manager', TICKETS.beta)).status, 200);
+
+  const list = async (as) => {
+    const res = await app.request('GET', '/api/tickets', { token: app.tokens[as] });
+    return res.body.data.map((ticket) => ticket.TicketID).sort();
+  };
+  assert.deepEqual(await list('client'), [TICKETS.alpha]);
+  assert.deepEqual(await list('betaClient'), [TICKETS.beta]);
+  assert.deepEqual(await list('otherEngineer'), []);
+  assert.deepEqual(await list('manager'), [TICKETS.alpha, TICKETS.beta]);
+});
+
+test('the reopen token is not returned', async () => {
+  await app.query("UPDATE Tickets SET ReopenToken = 'secret-reopen-token'");
+  const res = await getTicket('admin', TICKETS.alpha);
+  assert.equal(res.status, 200);
+  assert.ok(!res.text.includes('secret-reopen-token'));
+});
+
+test('Managers can update any ticket, Engineers only their own, Clients none', async () => {
+  assert.equal((await setStatus('client', TICKETS.alpha, STATUS.ON_HOLD)).status, 403);
+  assert.equal((await setStatus('otherEngineer', TICKETS.alpha, STATUS.ON_HOLD)).status, 403);
+  assert.equal((await setStatus('engineer', TICKETS.alpha, STATUS.ON_HOLD)).status, 200);
+  assert.equal((await setStatus('manager', TICKETS.beta, STATUS.ON_HOLD)).status, 200);
+  assert.equal((await setStatus('manager', TICKETS.beta, 9999)).status, 400);
+
+  const rows = await app.query('SELECT StatusID FROM Tickets');
+  assert.deepEqual(rows.map((row) => row.StatusID), [STATUS.ON_HOLD, STATUS.ON_HOLD]);
+});
+
+test('internal notes are hidden from Clients', async () => {
+  const comment = (as, content, isInternal) =>
+    app.request('POST', `/api/tickets/${TICKETS.alpha}/comment`, {
+      token: app.tokens[as],
+      body: { content, isInternal },
+    });
+  assert.equal((await comment('engineer', 'Public reply', false)).status, 200);
+  assert.equal((await comment('engineer', 'Private note', true)).status, 200);
+  assert.equal((await comment('betaClient', 'Not my ticket', false)).status, 403);
+
+  const seenBy = async (as) =>
+    (await getTicket(as, TICKETS.alpha)).body.data.comments.map((item) => item.Content);
+  assert.deepEqual(await seenBy('client'), ['Public reply']);
+  assert.deepEqual((await seenBy('engineer')).sort(), ['Private note', 'Public reply']);
+});
+
+test('a new ticket gets the SLA deadline of its priority', async () => {
+  for (const priority of await app.query('SELECT PriorityID, Name, SLAHours FROM Priority')) {
+    const res = await app.request('POST', '/api/tickets', {
+      token: app.tokens.client,
+      body: { title: 'SLA test', description: 'Test', priorityId: priority.PriorityID },
+    });
+    assert.equal(res.status, 200, res.text);
+
+    const [{ minutes }] = await app.query(
+      'SELECT TIMESTAMPDIFF(MINUTE, CreatedAt, SLADeadline) AS minutes FROM Tickets WHERE TicketID = ?',
+      [res.body.ticketId]
+    );
+    assert.ok(
+      Math.abs(minutes - priority.SLAHours * 60) <= 1,
+      `${priority.Name} should be ${priority.SLAHours} hours, got ${minutes / 60}`
+    );
+  }
+});
+
+test('a ticket without a title is rejected', async () => {
+  const res = await app.request('POST', '/api/tickets', {
+    token: app.tokens.client,
+    body: { title: ' ', description: 'Test', priorityId: 1 },
+  });
+  assert.equal(res.status, 400);
+});
+
+test('only the Client who created a resolved ticket can rate it, once', async () => {
+  const rate = (as) =>
+    app.request('POST', '/api/csat/submit', {
+      token: app.tokens[as],
+      body: { ticketId: TICKETS.alpha, rating: 5, comment: 'Very helpful, thank you' },
+    });
+  const setTicketStatus = (statusId) =>
+    app.query('UPDATE Tickets SET StatusID = ? WHERE TicketID = ?', [statusId, TICKETS.alpha]);
+
+  await setTicketStatus(STATUS.IN_PROGRESS);
+  assert.equal((await rate('client')).status, 400);
+  await setTicketStatus(STATUS.RESOLVED);
+  assert.equal((await rate('betaClient')).status, 403);
+  assert.equal((await rate('taggedClient')).status, 403);
+  assert.equal((await rate('client')).status, 201);
+  assert.equal((await rate('client')).status, 400);
+
+  const ratings = await app.query('SELECT UserID, Stars FROM CSATRatings');
+  assert.deepEqual(ratings.map((row) => ({ ...row })), [{ UserID: USERS.client.id, Stars: 5 }]);
+});

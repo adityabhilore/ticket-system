@@ -426,6 +426,21 @@ Frontend runs on: `http://localhost:3000`
 
 ---
 
+## 🧪 Running the Tests
+
+```bash
+cd backend
+npm test
+```
+
+The tests need Node 20 or newer and a local MySQL set up in `backend/.env`, with a user that can create databases.
+They copy the table structure into a temporary database, use made-up data, and delete it afterwards.
+Your own data is not changed and no emails are sent.
+
+Use `npm test`, not `node --test` on its own: that also runs the old `test-*.js` scripts, which use your real database.
+
+---
+
 ## 🔐 Environment Variables
 
 ### Backend (`.env`)

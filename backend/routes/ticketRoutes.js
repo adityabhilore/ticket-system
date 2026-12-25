@@ -601,7 +601,7 @@ router.post('/', verifyToken, async (req, res) => {
     }
 
     // 🔄 Use workload-aware round-robin assignment from service
-    const selectedEngineer = await getNextEngineer(companyId);
+    const selectedEngineer = await getNextEngineer();
     let assignedEngineerId = selectedEngineer?.UserID || null;
     let assignedEngineerName = selectedEngineer?.Name || null;
 
