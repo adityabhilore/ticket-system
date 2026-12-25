@@ -1,3 +1,4 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const axios = require('axios');
 const mysql = require('mysql2/promise');
 
@@ -5,7 +6,7 @@ const API_URL = 'http://localhost:5000/api';
 const DB_CONFIG = {
   host: 'localhost',
   user: 'root',
-  password: 'Aditya@2004',
+  password: process.env.DB_PASSWORD,
   database: 'TicketingSystem',
 };
 
@@ -21,7 +22,7 @@ const test = async () => {
     logStep('STEP 1: LOGIN AS ENGINEER');
     const loginRes = await axios.post(`${API_URL}/auth/login`, {
       email: 'bhiloreaditya53@gmail.com',
-      password: 'Aditya@2004'
+      password: process.env.TEST_USER_PASSWORD
     });
     token = loginRes.data.data.token;
     userId = loginRes.data.data.user.userId;

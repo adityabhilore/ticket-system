@@ -1,3 +1,4 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const mysql = require('mysql2/promise');
 
 async function testUnknownEmailSecurity() {
@@ -8,7 +9,7 @@ async function testUnknownEmailSecurity() {
   const conn = await mysql.createConnection({
     host: 'localhost',
     user: 'root',
-    password: 'Aditya@2004',
+    password: process.env.DB_PASSWORD,
     database: 'TicketingSystem'
   });
 

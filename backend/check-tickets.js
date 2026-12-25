@@ -1,3 +1,4 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const mysql=require('mysql2/promise');
 
 (async()=>{
@@ -5,7 +6,7 @@ const mysql=require('mysql2/promise');
     const c=await mysql.createConnection({
       host:'localhost',
       user:'root',
-      password:'Aditya@2004',
+      password:process.env.DB_PASSWORD,
       database:'TicketingSystem'
     });
 

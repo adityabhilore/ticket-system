@@ -1,10 +1,11 @@
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 const mysql = require('mysql2/promise');
 
 async function updatePasswords() {
   const pool = mysql.createPool({
     host: 'localhost',
     user: 'root',
-    password: 'Aditya@2004',
+    password: process.env.DB_PASSWORD,
     database: 'TicketingSystem',
     port: 3306,
   });
