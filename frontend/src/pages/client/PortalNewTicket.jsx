@@ -99,6 +99,7 @@ export default function PortalNewTicket() {
     if (user?.companyId) {
       fetchCompanyProducts();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.companyId]);
 
   const fetchCompanyProducts = async () => {

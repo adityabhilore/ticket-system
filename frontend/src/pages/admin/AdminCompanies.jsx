@@ -179,16 +179,20 @@ export default function AdminCompanies() {
   };
 
   const handleSaveCompany = async (updatedData) => {
+    const payload = {
+      name: updatedData.CompanyName.trim(),
+      email: updatedData.Email.trim(),
+    };
     try {
       if (modalMode === 'create') {
         // Create new company
-        const res = await api.post('/admin/companies', updatedData);
-        setCompanies([...companies, res.data.data]);
+        await api.post('/companies', payload);
+        await fetchCompanies();
         alert('Company created successfully');
       } else {
         // Edit existing company
-        await api.put(`/admin/companies/${selectedCompany.CompanyId}`, updatedData);
-        setCompanies(prev => prev.map(c => c.CompanyId === selectedCompany.CompanyId ? { ...c, ...updatedData } : c));
+        await api.put(`/companies/${selectedCompany.CompanyId}`, payload);
+        await fetchCompanies();
         alert('Company updated successfully');
       }
       closeCompanyModal();
@@ -704,6 +708,7 @@ export default function AdminCompanies() {
 function CompanyEditForm({ company, onSave, onCancel, isCreate }) {
   const [formData, setFormData] = useState({
     CompanyName: company?.CompanyName || '',
+    Email: company?.Email || '',
   });
   const [saving, setSaving] = useState(false);
 
@@ -716,6 +721,10 @@ function CompanyEditForm({ company, onSave, onCancel, isCreate }) {
     e.preventDefault();
     if (!formData.CompanyName.trim()) {
       alert('Company name is required');
+      return;
+    }
+    if (!/^\S+@\S+\.\S+$/.test(formData.Email.trim())) {
+      alert('Please enter a valid company email');
       return;
     }
     setSaving(true);
@@ -736,6 +745,27 @@ function CompanyEditForm({ company, onSave, onCancel, isCreate }) {
           value={formData.CompanyName}
           onChange={handleInputChange}
           placeholder="Enter company name"
+          style={{
+            width: '100%',
+            padding: '10px 12px',
+            border: '1px solid #E5E7EB',
+            borderRadius: '8px',
+            fontSize: '14px',
+            boxSizing: 'border-box',
+            outline: 'none',
+          }}
+          onFocus={(e) => e.target.style.borderColor = '#3B82F6'}
+          onBlur={(e) => e.target.style.borderColor = '#E5E7EB'}
+        />
+      </div>
+      <div>
+        <label style={{ fontSize: '12px', fontWeight: '600', color: '#6B7280', display: 'block', marginBottom: '6px' }}>Company Email *</label>
+        <input
+          type="email"
+          name="Email"
+          value={formData.Email}
+          onChange={handleInputChange}
+          placeholder="contact@company.com"
           style={{
             width: '100%',
             padding: '10px 12px',

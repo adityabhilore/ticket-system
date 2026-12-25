@@ -126,6 +126,7 @@ export default function TicketList() {
     assignedTo: '',
   });
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchTickets(1, false); }, []);
 
   useEffect(() => {

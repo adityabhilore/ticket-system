@@ -33,7 +33,7 @@ export default function PortalReports() {
 
   const statusCounts = { Open: 0, 'In Progress': 0, Resolved: 0, Closed: 0 };
   const priorityCounts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
-  let slaMet = 0, slaMissed = 0, overdueCount = 0;
+  let slaMet = 0, overdueCount = 0;
 
   tickets.forEach(t => {
     const status = t.StatusName || t.Status || 'Open';
@@ -51,7 +51,6 @@ export default function PortalReports() {
         if (resolvedAt <= deadline) {
           slaMet++;
         } else {
-          slaMissed++;
           overdueCount++;
         }
       }

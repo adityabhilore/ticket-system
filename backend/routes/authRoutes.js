@@ -285,6 +285,7 @@ router.get('/emails', verifyToken, async (req, res) => {
         e.TemplateType,
         e.RecipientEmail,
         e.RecipientName,
+        e.RecipientRole,
         e.Subject,
         e.EmailBody,
         e.Status,

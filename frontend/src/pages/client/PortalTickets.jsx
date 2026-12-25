@@ -61,6 +61,7 @@ export default function PortalTickets() {
     else if (statusParam === 'all') setTab('');
   }, [searchParams]);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { fetchTickets(1, false); }, []);
 
   useEffect(() => {

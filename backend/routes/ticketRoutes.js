@@ -78,8 +78,6 @@ router.get('/:ticketId', verifyToken, async (req, res) => {
         t.SLADeadline,
         t.CreatedAt,
         t.UpdatedAt,
-        t.ReopenToken,
-        t.ReopenTokenExp,
         s.StatusID,
         s.Name AS StatusName,
         p.PriorityID,
@@ -109,8 +107,6 @@ router.get('/:ticketId', verifyToken, async (req, res) => {
     }
 
     const ticket = ticketResult[0][0];
-    console.log('🔍 Backend Response - Ticket Object:', ticket);
-    console.log('🔍 TicketID in response:', ticket.TicketID);
 
     // Access control: Client only sees their company tickets
     if (role === 'Client' && ticket.CompanyID !== companyId) {
@@ -303,7 +299,7 @@ router.put('/:ticketId/status', verifyToken, authorize(['Engineer', 'Manager']),
     try {
       const { ticketId } = req.params;
       const { statusId } = req.body;
-      const { userId, role, companyId } = req;
+      const { userId, role } = req;
 
       if (!statusId) {
         return res.status(400).json({ success: false, message: 'StatusID required' });
@@ -327,9 +323,6 @@ router.put('/:ticketId/status', verifyToken, authorize(['Engineer', 'Manager']),
         return res.status(403).json({ success: false, message: 'Engineers can update only assigned tickets' });
       }
 
-      if (role === 'Manager' && Number(ticketAccess.CompanyID) !== Number(companyId)) {
-        return res.status(403).json({ success: false, message: 'Managers can update only company tickets' });
-      }
 
       // Get new status name
       const newStatusResult = await db.query(
@@ -579,7 +572,6 @@ router.post('/', verifyToken, async (req, res) => {
     // Calculate SLA deadline (add SLAHours to now) - convert to MySQL DATETIME format
     const slaDeadline = new Date();
     slaDeadline.setHours(slaDeadline.getHours() + priority.SLAHours);
-    const slaDeadlineStr = slaDeadline.toISOString().slice(0, 19).replace('T', ' ');
 
     // Get Open and In Progress StatusID
     const openStatusResult = await db.query(
@@ -630,7 +622,7 @@ router.post('/', verifyToken, async (req, res) => {
       assignedEngineerId,
       priorityId,
       ticketStatusId,
-      slaDeadlineStr,
+      slaDeadline,
       productId || null
     ]);
 

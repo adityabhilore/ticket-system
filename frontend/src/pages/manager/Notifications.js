@@ -200,16 +200,6 @@ export default function Notifications() {
       .replace(/_/g, ' ')
       .replace(/\b\w/g, (ch) => ch.toUpperCase());
 
-  const getEmailTypeStyle = (templateType) => {
-    const styles = {
-      ticket_reopened: { color: '#EA580C', bg: '#FEF3C7' },
-      ticket_assigned: { color: '#2563EB', bg: '#DBEAFE' },
-      ticket_created: { color: '#4F46E5', bg: '#EEF2FF' },
-      ticket_resolved: { color: '#10B981', bg: '#DCFCE7' },
-    };
-    return styles[templateType] || { color: '#6B7280', bg: '#F3F4F6' };
-  };
-
   return (
     <div style={{display: 'flex', flexDirection: 'column', height: '100%'}}>
       <style>{`
@@ -595,7 +585,6 @@ export default function Notifications() {
                     return acc;
                   }, [])
                   .map((email) => {
-                    const emailTypeStyle = getEmailTypeStyle(email.TemplateType);
                     const isReopened = email.TemplateType === 'TICKET_REOPENED';
                     const isConfirmed = email.TemplateType === 'TICKET_CONFIRMED';
                     

@@ -46,9 +46,9 @@ const createCompany = async (name, email) => {
 const updateCompany = async (companyId, name, email, status) => {
   const result = await query(
     `UPDATE Companies
-     SET Name = ?, Email = ?, Status = ?
+     SET Name = ?, Email = ?, Status = COALESCE(?, Status)
      WHERE CompanyID = ? AND IFNULL(IsDeleted, 0) = 0`,
-    [name, email, status, companyId]
+    [name, email, status || null, companyId]
   );
 
   return result[0] && result[0].affectedRows > 0;
