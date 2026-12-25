@@ -5,6 +5,7 @@ const { verifyToken } = require('../middleware/authMiddleware');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 const chatUploadDir = path.join(__dirname, '..', 'uploads', 'chat');
 if (!fs.existsSync(chatUploadDir)) {
@@ -14,9 +15,11 @@ if (!fs.existsSync(chatUploadDir)) {
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, chatUploadDir),
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname || '');
-    const base = path.basename(file.originalname || 'file', ext).replace(/[^a-zA-Z0-9_-]/g, '_');
-    cb(null, `${Date.now()}_${base}${ext}`);
+    const originalExt = path.extname(file.originalname || '');
+    const base = path.basename(file.originalname || 'file', originalExt).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+    const ext = originalExt.replace(/[^a-zA-Z0-9.]/g, '');
+    const random = crypto.randomBytes(12).toString('hex');
+    cb(null, `${Date.now()}_${random}_${base}${ext}`);
   },
 });
 
@@ -42,8 +45,42 @@ const upload = multer({
   },
 });
 
+const ATTACHMENT_PREFIX = '[ATTACHMENT]';
+const CHAT_FILE_URL = /^\/uploads\/chat\/([a-zA-Z0-9_.-]+)$/;
+
+/**
+ * Find whether a chat file was sent in any conversation, and whether this
+ * user takes part in one of them.
+ */
+const getChatFileAccess = async (fileName, userId) => {
+  const result = await db.query(
+    `SELECT m.MessageText, c.User1ID, c.User2ID
+     FROM Messages m
+     JOIN Conversations c ON c.ConversationID = m.ConversationID
+     WHERE INSTR(m.MessageText, ?) > 0`,
+    [fileName]
+  );
+
+  const matches = (result.recordset || []).filter(({ MessageText }) => {
+    if (!MessageText.startsWith(ATTACHMENT_PREFIX)) return false;
+    try {
+      const { fileUrl } = JSON.parse(MessageText.slice(ATTACHMENT_PREFIX.length));
+      return fileUrl === `/uploads/chat/${fileName}`;
+    } catch (err) {
+      return false;
+    }
+  });
+
+  return {
+    wasSent: matches.length > 0,
+    isParticipant: matches.some((row) =>
+      [row.User1ID, row.User2ID].map(Number).includes(Number(userId))
+    ),
+  };
+};
+
 const encodeAttachmentMessage = ({ fileName, fileMime, fileSize, fileUrl }) => {
-  return `[ATTACHMENT]${JSON.stringify({ fileName, fileMime, fileSize, fileUrl })}`;
+  return `${ATTACHMENT_PREFIX}${JSON.stringify({ fileName, fileMime, fileSize, fileUrl })}`;
 };
 
 const normalizeRole = (role) => String(role || '').trim().toLowerCase();
@@ -288,6 +325,31 @@ router.post('/upload', verifyToken, upload.single('file'), async (req, res) => {
 });
 
 // ─────────────────────────────────────────────────
+// ROUTE 4.2: GET /api/messages/files/:fileName
+// Download a chat file (only for people in the conversation)
+// ─────────────────────────────────────────────────
+router.get('/files/:fileName', verifyToken, async (req, res) => {
+  try {
+    const { fileName } = req.params;
+    const notFound = () => res.status(404).json({ success: false, message: 'File not found' });
+
+    if (!CHAT_FILE_URL.test(`/uploads/chat/${fileName}`)) return notFound();
+
+    const { isParticipant } = await getChatFileAccess(fileName, req.userId);
+    if (!isParticipant) return notFound();
+
+    res.type(path.extname(fileName) || 'bin');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.sendFile(fileName, { root: chatUploadDir }, (err) => {
+      if (err && !res.headersSent) notFound();
+    });
+  } catch (err) {
+    console.error('Get chat file error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// ─────────────────────────────────────────────────
 // ROUTE 5: GET /api/messages/:conversationId
 // Get all messages in a conversation
 // Also marks messages as read
@@ -361,14 +423,30 @@ router.post('/:conversationId', verifyToken, async (req, res) => {
       attachmentFileUrl,
     } = req.body;
 
-    let normalizedMessageText = (messageText || '').trim();
+    let normalizedMessageText = String(messageText || '').trim();
+
+    // Attachments must come through attachmentFileUrl, where access is checked.
+    if (!attachmentFileUrl && normalizedMessageText.startsWith(ATTACHMENT_PREFIX)) {
+      return res.status(400).json({ message: 'Invalid message text' });
+    }
 
     if (attachmentFileUrl) {
+      const fileName = CHAT_FILE_URL.exec(String(attachmentFileUrl))?.[1];
+      if (!fileName || !fs.existsSync(path.join(chatUploadDir, fileName))) {
+        return res.status(400).json({ message: 'Invalid attachment' });
+      }
+
+      // A file already sent elsewhere may only be shared by someone who can see it.
+      const { wasSent, isParticipant } = await getChatFileAccess(fileName, userId);
+      if (wasSent && !isParticipant) {
+        return res.status(403).json({ message: 'Access denied for this attachment' });
+      }
+
       normalizedMessageText = encodeAttachmentMessage({
-        fileName: attachmentFileName || 'Attachment',
-        fileMime: attachmentFileMime || 'application/octet-stream',
+        fileName: String(attachmentFileName || 'Attachment'),
+        fileMime: String(attachmentFileMime || 'application/octet-stream'),
         fileSize: Number(attachmentFileSize || 0),
-        fileUrl: attachmentFileUrl,
+        fileUrl: String(attachmentFileUrl),
       });
     }
 

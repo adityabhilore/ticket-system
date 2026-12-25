@@ -1,6 +1,10 @@
 const { getTransporter } = require('../config/emailConfig');
 const { query } = require('../config/database');
 
+// Emails whose body contains a secret link: the body must not be stored.
+const SENSITIVE_TEMPLATES = new Set(['password_reset']);
+const REDACTED_BODY = '[Not stored: contains a private link]';
+
 /**
  * Send email via SMTP and log to database
  * 
@@ -15,6 +19,8 @@ const { query } = require('../config/database');
  * @returns {boolean} Success status
  */
 const sendEmail = async (to, subject, htmlBody, templateType, ticketId, recipientName = '', recipientRole = '', customHeaders = {}) => {
+  const loggedBody = SENSITIVE_TEMPLATES.has(templateType) ? REDACTED_BODY : htmlBody;
+
   try {
     const transporter = getTransporter();
     const recipients = Array.isArray(to) ? to : [to];
@@ -44,7 +50,7 @@ const sendEmail = async (to, subject, htmlBody, templateType, ticketId, recipien
         `INSERT INTO EmailNotifications 
          (TicketID, TemplateType, RecipientEmail, RecipientName, RecipientRole, Subject, EmailBody, Status, ErrorMessage, SentAt)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'SENT', '', NOW())`,
-        [ticketId, templateType, email, recipientName, recipientRole, subject, htmlBody]
+        [ticketId, templateType, email, recipientName, recipientRole, subject, loggedBody]
       );
       console.log(`📝 [EmailService] Logged SENT: ${email}`);
     }
@@ -61,7 +67,7 @@ const sendEmail = async (to, subject, htmlBody, templateType, ticketId, recipien
         `INSERT INTO EmailNotifications 
          (TicketID, TemplateType, RecipientEmail, RecipientName, RecipientRole, Subject, EmailBody, Status, ErrorMessage)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'FAILED', ?)`,
-        [ticketId, templateType, email, recipientName, recipientRole, subject, htmlBody, error.message]
+        [ticketId, templateType, email, recipientName, recipientRole, subject, loggedBody, error.message]
       );
     }
 

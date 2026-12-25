@@ -2,7 +2,6 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const cron = require('node-cron');
-const path = require('path');
 
 // Load environment variables
 dotenv.config();
@@ -24,6 +23,7 @@ const { errorHandler } = require('./middleware/errorHandler');
 // Import jobs
 const { startSLAMonitoring } = require('./jobs/slaMonitor');
 const { processInboundEmails } = require('./services/emailProcessor');
+const { isGmailAvailable } = require('./services/gmailService');
 
 // Initialize Express app
 const app = express();
@@ -43,8 +43,6 @@ app.use((req, res, next) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   next();
 });
-
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -69,11 +67,14 @@ app.use(errorHandler);
 startSLAMonitoring();
 
 // Poll Gmail inbox every 30 seconds
-cron.schedule('*/30 * * * * *', async () => {
-  await processInboundEmails();
-});
-
-console.log('📧 Email polling started — checking every 30 seconds');
+if (isGmailAvailable()) {
+  cron.schedule('*/30 * * * * *', async () => {
+    await processInboundEmails();
+  });
+  console.log('📧 Email polling started — checking every 30 seconds');
+} else {
+  console.log('📧 Email-to-ticket is off: set the GMAIL_* values in .env to turn it on');
+}
 
 // Start server
 const PORT = parseInt(process.env.PORT) || 5000;
