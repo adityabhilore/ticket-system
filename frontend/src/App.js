@@ -10,6 +10,8 @@ import './styles/admin.css';
 
 // Pages
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 // Manager/Engineer Pages
 import Dashboard from './pages/manager/Dashboard';
@@ -67,6 +69,8 @@ function App() {
         <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
           {/* Admin Portal - separate, no main sidebar */}
           <Route

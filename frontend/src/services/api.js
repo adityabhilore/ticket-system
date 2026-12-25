@@ -1,16 +1,15 @@
 import axios from 'axios';
 
-// Force Vercel rebuild: 12:30 UTC
 // Production: https://ticket-system-api-5pr4.onrender.com/api
 // Local: http://localhost:5000/api
-const API_URL = 'https://ticket-system-api-5pr4.onrender.com/api';
+// Reads REACT_APP_API_URL from .env; falls back to local backend.
+const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 // Create axios instance
 const api = axios.create({
   baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json; charset=utf-8',
-    'Accept-Charset': 'utf-8',
   },
 });
 

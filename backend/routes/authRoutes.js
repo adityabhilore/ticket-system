@@ -6,12 +6,21 @@ const {
   login,
   register,
   getCurrentUser,
+  forgotPassword,
+  resetPassword,
   loginValidationRules,
   registerValidationRules,
+  forgotPasswordValidationRules,
+  resetPasswordValidationRules,
 } = require('../controllers/authController');
 
 const { verifyToken } = require('../middleware/authMiddleware');
 const { handleValidationErrors } = require('../middleware/validationMiddleware');
+const {
+  forgotPasswordIpLimiter,
+  forgotPasswordEmailLimiter,
+  resetPasswordLimiter,
+} = require('../middleware/rateLimiters');
 
 /**
  * POST /api/auth/login
@@ -33,6 +42,31 @@ router.post(
   registerValidationRules(),
   handleValidationErrors,
   register
+);
+
+/**
+ * POST /api/auth/forgot-password
+ * Request a password reset link
+ */
+router.post(
+  '/forgot-password',
+  forgotPasswordIpLimiter,
+  forgotPasswordValidationRules(),
+  handleValidationErrors,
+  forgotPasswordEmailLimiter,
+  forgotPassword
+);
+
+/**
+ * POST /api/auth/reset-password
+ * Set a new password using a reset token
+ */
+router.post(
+  '/reset-password',
+  resetPasswordLimiter,
+  resetPasswordValidationRules(),
+  handleValidationErrors,
+  resetPassword
 );
 
 /**

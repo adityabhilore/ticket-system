@@ -28,6 +28,11 @@ const { processInboundEmails } = require('./services/emailProcessor');
 // Initialize Express app
 const app = express();
 
+// Behind Render's proxy in production: use the real client IP for rate limiting
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 // Middleware
 app.use(cors());
 app.use(express.json({ charset: 'utf-8' }));
