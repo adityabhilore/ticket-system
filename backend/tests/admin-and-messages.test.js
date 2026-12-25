@@ -1,0 +1,117 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startTestApp, COMPANIES, TICKETS, USERS } = require('./helpers/testApp');
+
+let app;
+before(async () => { app = await startTestApp(); });
+after(() => app?.stop());
+
+const startConversation = async (as, otherUser) => {
+  const res = await app.request('POST', '/api/messages/conversations', {
+    token: app.tokens[as],
+    body: { otherUserId: otherUser.id },
+  });
+  assert.equal(res.status, 200, res.text);
+  return res.body.conversationId;
+};
+const sendMessage = (as, conversationId, body) =>
+  app.request('POST', `/api/messages/${conversationId}`, { token: app.tokens[as], body });
+
+test('the admin API is only for Admins', async () => {
+  for (const url of ['stats', 'users', 'companies', 'tickets', 'sla', 'audit-logs', 'reports']) {
+    assert.equal((await app.request('GET', `/api/admin/${url}`)).status, 401, url);
+    for (const as of ['manager', 'engineer', 'client']) {
+      const res = await app.request('GET', `/api/admin/${url}`, { token: app.tokens[as] });
+      assert.equal(res.status, 403, `${url} as ${as}`);
+    }
+    const res = await app.request('GET', `/api/admin/${url}`, { token: app.tokens.admin });
+    assert.equal(res.status, 200, `${url} as admin: ${res.text}`);
+  }
+});
+
+test('Admins can create a company, and editing it keeps its status', async () => {
+  const save = (as, method, url, body) =>
+    app.request(method, url, { token: app.tokens[as], body });
+
+  const created = await save('admin', 'POST', '/api/companies', {
+    name: 'Gamma', email: 'gamma@example.com',
+  });
+  assert.equal(created.status, 201);
+
+  const url = `/api/companies/${COMPANIES.beta}`;
+  const changes = { name: 'Beta renamed', email: 'new@example.com' };
+  assert.equal((await save('client', 'PUT', url, changes)).status, 403);
+  assert.equal((await save('admin', 'PUT', url, changes)).status, 200);
+
+  const [company] = await app.query('SELECT Name, Status FROM Companies WHERE CompanyID = ?', [
+    COMPANIES.beta,
+  ]);
+  assert.deepEqual({ ...company }, { Name: 'Beta renamed', Status: 'Active' });
+  assert.equal((await app.login(USERS.betaClient.email)).status, 200);
+});
+
+test('product statistics load', async () => {
+  const res = await app.request('GET', '/api/products/stats/overview', { token: app.tokens.admin });
+  assert.equal(res.status, 200, res.text);
+});
+
+test('people only see emails sent to them', async () => {
+  for (const user of [USERS.client, USERS.betaClient]) {
+    await app.query(
+      `INSERT INTO EmailNotifications
+         (TicketID, TemplateType, RecipientEmail, RecipientName, RecipientRole, Subject, EmailBody, Status, ErrorMessage, SentAt)
+       VALUES (?, 'TICKET_CREATED', ?, 'Name', ?, 'Subject', 'Body', 'SENT', '', NOW())`,
+      [TICKETS.alpha, user.email, user.role]
+    );
+  }
+  const res = await app.request('GET', '/api/auth/emails?page=1&limit=25', {
+    token: app.tokens.client,
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.total, 1);
+  assert.equal(res.body.data[0].RecipientEmail, USERS.client.email);
+});
+
+test('chat messages are only for the people in the conversation', async () => {
+  const conversationId = await startConversation('admin', USERS.manager);
+  assert.equal((await sendMessage('admin', conversationId, { messageText: 'Hello' })).status, 200);
+  assert.equal((await sendMessage('client', conversationId, { messageText: 'Hi' })).status, 403);
+
+  const read = (as) =>
+    app.request('GET', `/api/messages/${conversationId}`, { token: app.tokens[as] });
+  assert.equal((await read('manager')).body.data[0].MessageText, 'Hello');
+  assert.equal((await read('client')).status, 403);
+});
+
+test('chat files are only for the people in the conversation', async () => {
+  const form = new FormData();
+  form.append('file', new Blob(['file content'], { type: 'text/plain' }), 'note.txt');
+  const upload = await app.request('POST', '/api/messages/upload', {
+    token: app.tokens.admin,
+    body: form,
+  });
+  assert.equal(upload.status, 200, upload.text);
+
+  const { fileUrl } = upload.body.data;
+  const fileName = fileUrl.split('/').pop();
+  app.trackChatFile(fileName);
+
+  const conversationId = await startConversation('admin', USERS.manager);
+  const attachment = { attachmentFileUrl: fileUrl, attachmentFileName: 'note.txt' };
+  assert.equal((await sendMessage('admin', conversationId, attachment)).status, 200);
+
+  const open = (as, name = fileName) =>
+    app.request('GET', `/api/messages/files/${name}`, { token: app.tokens[as] });
+  assert.equal((await open('manager')).text, 'file content');
+  assert.equal((await open('client')).status, 404);
+  assert.equal((await open(null)).status, 401);
+  assert.equal((await open('admin', '..%2F..%2F.env')).status, 404);
+  assert.equal((await app.request('GET', fileUrl)).status, 404, 'no public link');
+
+  // An outsider who knows the file name cannot get access by sending it themselves.
+  const ownConversation = await startConversation('client', USERS.admin);
+  assert.equal((await sendMessage('client', ownConversation, attachment)).status, 403);
+  const forged = { messageText: `[ATTACHMENT]${JSON.stringify({ fileUrl })}` };
+  assert.equal((await sendMessage('client', ownConversation, forged)).status, 400);
+  assert.equal((await open('client')).status, 404);
+});
