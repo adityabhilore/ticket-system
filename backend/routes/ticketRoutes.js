@@ -6,6 +6,10 @@ const { buildTicketFilter } = require('../services/ticketFilterService');
 const { getNextEngineer } = require('../services/roundRobinService');
 const { createNotification } = require('../services/inAppNotificationService');
 
+// Activity that is only for staff: SLA alerts, and internal notes, whose log
+// entry contains the start of the note
+const HIDE_STAFF_ACTIVITY = "AND al.Action NOT LIKE 'SLA %' AND al.Action <> 'Added internal note'";
+
 // ============================================================================
 // ROUTE 0: GET /api/tickets/activity
 // Get recent activity feed for dashboard
@@ -19,8 +23,7 @@ router.get('/activity', verifyToken, async (req, res) => {
     const params = [];
 
     if (role === 'Client') {
-      // SLA alerts are for staff
-      whereClause = "WHERE t.CompanyID = ? AND al.Action NOT LIKE 'SLA %'";
+      whereClause = `WHERE t.CompanyID = ? ${HIDE_STAFF_ACTIVITY}`;
       params.push(companyId);
     } else if (role === 'Engineer') {
       whereClause = 'WHERE (t.AssignedTo = ? OR t.CreatedBy = ?)';
@@ -204,7 +207,7 @@ router.get('/:ticketId', verifyToken, async (req, res) => {
       FROM AuditLogs al
       LEFT JOIN Users u ON al.UserId = u.UserID
       WHERE al.TicketID = ?
-        ${role === 'Client' ? "AND al.Action NOT LIKE 'SLA %'" : ''}
+        ${role === 'Client' ? HIDE_STAFF_ACTIVITY : ''}
       ORDER BY al.CreatedAt DESC
     `, [ticketId]);
 

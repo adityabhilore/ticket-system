@@ -60,6 +60,14 @@ test('internal notes are hidden from Clients', async () => {
     (await getTicket(as, TICKETS.alpha)).body.data.comments.map((item) => item.Content);
   assert.deepEqual(await seenBy('client'), ['Public reply']);
   assert.deepEqual((await seenBy('engineer')).sort(), ['Private note', 'Public reply']);
+
+  // Nor through the activity log, which keeps the start of every comment
+  for (const url of [`/api/tickets/${TICKETS.alpha}`, '/api/tickets/activity?all=true']) {
+    const { text } = await app.request('GET', url, { token: app.tokens.client });
+    assert.doesNotMatch(text, /Private note|internal note/i, url);
+    const staff = await app.request('GET', url, { token: app.tokens.engineer });
+    assert.match(staff.text, /Added internal note/, url);
+  }
 });
 
 test('a new ticket gets the SLA deadline of its priority', async () => {
