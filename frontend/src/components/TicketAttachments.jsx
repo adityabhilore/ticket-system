@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import FilePicker, { formatFileSize } from './ui/FilePicker';
 import { confirmAction, notify } from './ui/Feedback';
+import useLiveData from '../hooks/useLiveData';
 import {
   deleteAttachment, fetchAttachment, listAttachments, uploadAttachments,
 } from '../services/attachmentService';
@@ -43,7 +44,13 @@ export default function TicketAttachments({ ticketId, canAdd, note }) {
     }
   }, [ticketId]);
 
-  useEffect(() => { load(); }, [load]);
+  useLiveData(load, ['notifications:changed']);
+
+  // Not every change sends a notification, so also catch up on returning to this tab
+  useEffect(() => {
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, [load]);
 
   const handleUpload = async () => {
     setUploading(true);

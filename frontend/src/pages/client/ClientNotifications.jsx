@@ -188,6 +188,7 @@ export default function ClientNotifications() {
       created: { color: '#4F46E5', bg: '#EEF2FF' },
       reassigned: { color: '#3B82F6', bg: '#DBEAFE' },
       commented: { color: '#10B981', bg: '#DCFCE7' },
+      attachment: { color: '#0F766E', bg: '#CCFBF1' },
       sla_breach: { color: '#DC2626', bg: '#FEE2E2' },
     };
     return styles[type] || { color: '#6B7280', bg: '#F3F4F6' };
