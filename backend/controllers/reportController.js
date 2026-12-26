@@ -12,6 +12,56 @@ const {
   getRecentTickets,
   getEngineerStats,
 } = require('../services/reportService');
+const { loadReport, createExcel, createPdf } = require('../services/reportExportService');
+
+const EXPORT_FORMATS = {
+  xlsx: { create: createExcel, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+  pdf: { create: createPdf, type: 'application/pdf' },
+};
+
+const isTimeZone = (value) => {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return typeof value === 'string';
+  } catch (err) {
+    return false;
+  }
+};
+
+/**
+ * Download the report as an Excel or PDF file.
+ * Query: format (xlsx or pdf), days (optional, all time without it), timeZone (optional).
+ */
+const exportReport = async (req, res) => {
+  const { format, days, timeZone = 'UTC' } = req.query;
+  const badRequest = (message) => res.status(400).json({ success: false, message });
+
+  if (typeof format !== 'string' || !Object.hasOwn(EXPORT_FORMATS, format)) {
+    return badRequest('Format must be xlsx or pdf');
+  }
+  if (days !== undefined && !(/^\d{1,4}$/.test(days) && Number(days) > 0)) {
+    return badRequest('Days must be a number from 1 to 9999');
+  }
+  if (!isTimeZone(timeZone)) return badRequest('Unknown time zone');
+
+  try {
+    const report = await loadReport({
+      // Clients only ever get their own company
+      companyId: req.role === 'Client' ? req.companyId : null,
+      days: days ? Number(days) : null,
+    });
+    const { create, type } = EXPORT_FORMATS[format];
+    const file = await create(report, timeZone);
+
+    res.attachment(`ticket-report.${format}`);
+    res.setHeader('Content-Type', type);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(file);
+  } catch (err) {
+    console.error('Export report error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to create the report' });
+  }
+};
 
 /**
  * Get dashboard statistics
@@ -221,6 +271,7 @@ const getEngineerStatsData = async (req, res) => {
 };
 
 module.exports = {
+  exportReport,
   getDashboard,
   getSLAReport,
   getPerformanceReport,

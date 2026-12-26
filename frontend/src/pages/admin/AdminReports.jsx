@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import StatStrip from '../../components/ui/StatStrip';
+import ExportButtons from '../../components/ui/ExportButtons';
 import '../../styles/admin.css';
 
 export default function AdminReports() {
@@ -210,6 +211,7 @@ export default function AdminReports() {
           <h1 className="admin-page-title">Reports & Analytics</h1>
           <p className="admin-page-sub">System-wide performance metrics and insights</p>
         </div>
+        <ExportButtons />
       </div>
 
       <StatStrip
