@@ -91,7 +91,7 @@ test('Managers and Admins get every company, with text kept as text', async () =
 
 test('the figures match the Reports page', async () => {
   await app.query(
-    `UPDATE Tickets SET StatusID = ?, UpdatedAt = NOW(), SLADeadline = DATE_ADD(NOW(), INTERVAL 1 HOUR)
+    `UPDATE Tickets SET StatusID = ?, ResolvedAt = NOW(), SLADeadline = DATE_ADD(NOW(), INTERVAL 1 HOUR)
      WHERE TicketID = ?`, [STATUS.CLOSED, TICKETS.alpha]);
   await app.query('UPDATE Tickets SET SLADeadline = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE TicketID = ?', [TICKETS.beta]);
 

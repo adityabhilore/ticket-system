@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestApp, COMPANIES, STATUS, TICKETS } = require('./helpers/testApp');
+const { startTestApp, COMPANIES, STATUS, TICKETS, USERS } = require('./helpers/testApp');
 
 let app;
 before(async () => { app = await startTestApp(); });
@@ -65,10 +65,60 @@ test('Clients see the response times set by the Admin', async () => {
 
 test('A Manager sees on-time figures for every company', async () => {
   await app.query(
-    'UPDATE Tickets SET StatusID = ?, UpdatedAt = NOW(), SLADeadline = DATE_ADD(NOW(), INTERVAL 1 HOUR)',
+    'UPDATE Tickets SET StatusID = ?, ResolvedAt = NOW(), SLADeadline = DATE_ADD(NOW(), INTERVAL 1 HOUR)',
     [STATUS.CLOSED]
   );
   const report = await get('manager', '/api/reports/sla');
   assert.equal(Number(report.CompletedTickets), 2);
   assert.equal(Number(report.CompletedOnTime), 2);
+});
+
+test('a ticket solved on time stays on time in every report when it is closed or edited later', async () => {
+  const setStatus = async (statusId) => {
+    const url = `/api/tickets/${TICKETS.alpha}/status`;
+    const res = await app.request('PUT', url, { token: app.tokens.manager, body: { statusId } });
+    assert.equal(res.status, 200, res.text);
+  };
+  const onTime = async () => {
+    const { slaRate, avgResolutionTime, dailySLATrend } = await get('admin', '/api/admin/reports');
+    const { SLAPercentage } = await get('manager', '/api/reports/sla');
+    const [ticket] = (await get('client', '/api/tickets')).filter((row) => row.TicketID === TICKETS.alpha);
+    const trend = dailySLATrend.map((day) => day.slaRate).find((rate) => rate !== null);
+    return { admin: slaRate, trend, manager: SLAPercentage, hours: avgResolutionTime, solved: ticket.ResolvedAt };
+  };
+  await app.query('UPDATE Tickets SET IsDeleted = 1 WHERE TicketID = ?', [TICKETS.beta]);
+
+  // Raised 10 hours ago, due 2 hours ago, solved 4 hours ago
+  await app.query(
+    `UPDATE Tickets SET StatusID = ?, ResolvedAt = NULL, CreatedAt = DATE_SUB(NOW(), INTERVAL 10 HOUR),
+       SLADeadline = DATE_SUB(NOW(), INTERVAL 2 HOUR) WHERE TicketID = ?`,
+    [STATUS.IN_PROGRESS, TICKETS.alpha]
+  );
+  await setStatus(STATUS.RESOLVED);
+  assert.ok((await onTime()).solved);
+  assert.equal((await onTime()).admin, 0); // solved just now, so late
+  await app.query('UPDATE Tickets SET ResolvedAt = DATE_SUB(NOW(), INTERVAL 4 HOUR)');
+  const solved = await onTime();
+  assert.deepEqual([solved.admin, solved.trend, solved.manager, solved.hours], [100, 100, 100, 6]);
+
+  // Closing, reassigning and the SLA check come later and change nothing
+  await setStatus(STATUS.CLOSED);
+  const byAdmin = async (url) => {
+    const res = await app.request('PUT', url, { token: app.tokens.admin, body: { engineerId: USERS.otherEngineer.id } });
+    assert.equal(res.status, 200, res.text);
+  };
+  await byAdmin(`/api/admin/tickets/${TICKETS.alpha}/reassign`);
+  await app.runSlaCheck();
+  assert.deepEqual(await onTime(), solved);
+
+  // Solving it again after a reopen counts from the new time
+  await setStatus(STATUS.REOPENED);
+  assert.equal((await onTime()).solved, null);
+  await setStatus(STATUS.CLOSED);
+  const again = await onTime();
+  assert.deepEqual([again.admin, again.trend, again.manager], [0, 0, 0]);
+
+  // Assigning on the ticket page puts it back In Progress, so it is no longer solved
+  await byAdmin(`/api/tickets/${TICKETS.alpha}/assign`);
+  assert.equal((await onTime()).solved, null);
 });

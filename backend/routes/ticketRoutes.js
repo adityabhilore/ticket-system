@@ -134,6 +134,7 @@ router.get('/:ticketId', verifyToken, async (req, res) => {
         t.SLADeadline,
         t.CreatedAt,
         t.UpdatedAt,
+        t.ResolvedAt,
         s.StatusID,
         s.Name AS StatusName,
         p.PriorityID,
@@ -398,12 +399,13 @@ router.put('/:ticketId/status', verifyToken, authorize(['Engineer', 'Manager']),
 
       const newStatus = newStatusResult[0][0];
 
-      // Update ticket status
+      // Closing a Resolved ticket keeps the time it was solved. Reopening clears it.
       await db.query(`
         UPDATE Tickets
-        SET StatusID = ?, UpdatedAt = NOW()
+        SET StatusID = ?, UpdatedAt = NOW(),
+            ResolvedAt = IF(?, COALESCE(ResolvedAt, NOW()), NULL)
         WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0
-      `, [statusId, ticketId]);
+      `, [statusId, ['Resolved', 'Closed'].includes(newStatus.Name), ticketId]);
 
       // Add to AuditLogs
       await db.query(`
@@ -494,13 +496,12 @@ router.post('/:ticketId/answer', verifyToken, authorize(['Client']), async (req,
     }
 
     // Only while it is still Resolved, so a double click or an old page changes nothing.
-    // Closing keeps UpdatedAt: reports use it as the time the ticket was solved.
     const newStatus = fixed ? 'Closed' : 'Reopened';
     const updated = await db.query(
       `UPDATE Tickets
        SET StatusID = (SELECT StatusID FROM Status WHERE Name = ?),
-           ReopenToken = NULL, ReopenTokenExp = NULL,
-           ${fixed ? 'UpdatedAt = UpdatedAt' : 'IsOverdue = 0, UpdatedAt = NOW()'}
+           ReopenToken = NULL, ReopenTokenExp = NULL, UpdatedAt = NOW()
+           ${fixed ? '' : ', IsOverdue = 0, ResolvedAt = NULL'}
        WHERE TicketID = ? AND StatusID = (SELECT StatusID FROM Status WHERE Name = 'Resolved')`,
       [newStatus, ticketId]
     );
@@ -587,6 +588,7 @@ router.put('/:ticketId/assign', verifyToken, authorize(['Admin']),
         UPDATE Tickets
         SET AssignedTo = ?,
             StatusID   = ?,
+            ResolvedAt = NULL,
             UpdatedAt  = NOW()
         WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0
       `, [engineerId, inProgressStatus.StatusID, ticketId]);
@@ -668,6 +670,7 @@ router.get('/', verifyToken, async (req, res) => {
         t.SLADeadline,
         t.CreatedAt,
         t.UpdatedAt,
+        t.ResolvedAt,
         s.StatusID,
         s.Name AS StatusName,
         p.PriorityID,
@@ -1039,7 +1042,7 @@ router.get('/:ticketId/confirm-resolved', async (req, res) => {
       // Reopen ticket
       await db.query(`
         UPDATE Tickets
-        SET StatusID=?, IsOverdue=0, ReopenToken=NULL, ReopenTokenExp=NULL, UpdatedAt=NOW()
+        SET StatusID=?, IsOverdue=0, ResolvedAt=NULL, ReopenToken=NULL, ReopenTokenExp=NULL, UpdatedAt=NOW()
         WHERE TicketID=?
       `, [reopenedStatusId, ticketId]);
 

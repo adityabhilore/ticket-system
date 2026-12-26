@@ -18,7 +18,7 @@ import useAuth from '../../hooks/useAuth';
 import reportService from '../../services/reportService';
 import ticketService from '../../services/ticketService';
 import { showError } from '../../utils/helpers';
-import { isOverdue, isFinished } from '../../utils/sla';
+import { isOverdue, isFinished, isSolvedOnTime } from '../../utils/sla';
 import { STATUS_COLORS, PRIORITY_COLORS } from '../../constants/statusConfig';
 import StatStrip from '../../components/ui/StatStrip';
 import { StatusBadge, PriorityLabel, SlaMeter } from '../../components/ui/TicketLabels';
@@ -133,9 +133,7 @@ const Dashboard = () => {
   const engineerActiveTickets = engineerTickets.filter(isActiveTicket);
   const engineerOverdueTickets = engineerTickets.filter((ticket) => isOverdue(ticket));
 
-  const finishedOnTime = engineerResolvedTickets.filter(
-    (ticket) => new Date(ticket.UpdatedAt) <= new Date(ticket.SLADeadline)
-  ).length;
+  const finishedOnTime = engineerResolvedTickets.filter(isSolvedOnTime).length;
 
   const nextTickets = [...engineerActiveTickets]
     .sort((a, b) => new Date(a.SLADeadline) - new Date(b.SLADeadline))
@@ -147,13 +145,13 @@ const Dashboard = () => {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
   const resolvedThisWeek = engineerResolvedTickets.filter((ticket) => {
-    const updatedAt = getTicketDate(ticket, 'UpdatedAt');
-    return updatedAt && updatedAt >= weekAgo;
+    const resolvedAt = getTicketDate(ticket, 'ResolvedAt');
+    return resolvedAt && resolvedAt >= weekAgo;
   }).length;
 
   const resolvedThisMonth = engineerResolvedTickets.filter((ticket) => {
-    const updatedAt = getTicketDate(ticket, 'UpdatedAt');
-    return updatedAt && updatedAt >= monthStart;
+    const resolvedAt = getTicketDate(ticket, 'ResolvedAt');
+    return resolvedAt && resolvedAt >= monthStart;
   }).length;
 
   if (loading) {

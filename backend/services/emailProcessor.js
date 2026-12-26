@@ -251,7 +251,7 @@ const handleReplyEmail = async (email, inboundEmailId, gmailThreadId) => {
 
     await db.query(`
       UPDATE Tickets
-      SET StatusID=?, IsOverdue=FALSE,
+      SET StatusID=?, IsOverdue=FALSE, ResolvedAt=NULL,
           ReopenToken=NULL, ReopenTokenExp=NULL,
           UpdatedAt=NOW()
       WHERE TicketID=?

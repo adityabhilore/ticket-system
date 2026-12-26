@@ -8,6 +8,11 @@ export const isOverdue = (ticket, now = Date.now()) =>
   !isFinished(ticket) &&
   new Date(ticket.SLADeadline).getTime() < now;
 
+/** Resolved or closed, and solved before the deadline. */
+export const isSolvedOnTime = (ticket) =>
+  isFinished(ticket) && Boolean(ticket.ResolvedAt) &&
+  new Date(ticket.ResolvedAt) <= new Date(ticket.SLADeadline);
+
 /** 45m, 5h, 3d: one unit is enough to compare tickets at a glance. */
 export const formatDuration = (ms) => {
   const hours = Math.abs(ms) / HOUR;

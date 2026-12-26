@@ -99,6 +99,8 @@ A job runs every 5 minutes and sends these warnings. Each one is sent once per t
 
 If a ticket has no engineer, Managers are warned from the first step.
 
+Reports count a ticket as on time when it was solved before its deadline. That is the moment it became Resolved, or Closed if it was never Resolved. Closing or editing it later does not change this, and reopening it starts again.
+
 ## Tech stack
 
 | Part | Built with |
@@ -175,6 +177,7 @@ Skip this if you just loaded a fresh copy. Otherwise, run these from `backend/`.
 node migrations/add-password-resets.js
 node migrations/add-sla-alerts-and-attachments.js
 node migrations/add-articles.js
+node migrations/add-resolved-at.js
 ```
 
 ### 6. Create the first Admin
@@ -336,7 +339,7 @@ There are 21 tables:
 |---|---|
 | `Companies` | Client companies and the support company |
 | `Users` | Everyone who can log in, with their role and company |
-| `Tickets` | Tickets, with deadline, engineer and last SLA warning |
+| `Tickets` | Tickets, with deadline, engineer, last SLA warning and the time solved (`ResolvedAt`) |
 | `TicketComments` | Replies and internal notes (`IsInternal`) |
 | `Attachments` | Files on tickets |
 | `AuditLogs` | Everything that happened on a ticket |
