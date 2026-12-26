@@ -1,5 +1,6 @@
 const { Server } = require('socket.io');
 const { getSessionUser } = require('./sessionService');
+const { getAllowedOrigins, isAllowedOrigin } = require('../config/allowedOrigins');
 
 /**
  * Live updates. Events only say that something changed; the browser then loads
@@ -16,7 +17,12 @@ let io = null;
 const roomOf = (userId) => `user:${userId}`;
 
 const startRealtime = (httpServer) => {
-  io = new Server(httpServer, { cors: { origin: '*' } });
+  const allowed = getAllowedOrigins();
+  io = new Server(httpServer, {
+    cors: { origin: allowed },
+    // Browsers do not apply CORS to WebSocket connections, so check them here.
+    allowRequest: (req, callback) => callback(null, isAllowedOrigin(req.headers.origin, allowed)),
+  });
 
   io.use(async (socket, next) => {
     try {

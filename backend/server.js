@@ -20,6 +20,7 @@ const csatRoutes = require('./routes/csatRoutes');
 const articleRoutes = require('./routes/articleRoutes');
 
 // Import middleware
+const { getAllowedOrigins } = require('./config/allowedOrigins');
 const { errorHandler } = require('./middleware/errorHandler');
 
 // Import jobs
@@ -37,7 +38,8 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // Middleware
-app.use(cors());
+const allowedOrigins = getAllowedOrigins();
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ charset: 'utf-8' }));
 app.use(express.urlencoded({ extended: true, charset: 'utf-8' }));
 
@@ -87,6 +89,7 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`✓ Server running on port ${PORT}`);
   console.log(`✓ Environment: ${process.env.NODE_ENV}`);
   console.log(`✓ Database: ${process.env.DB_DATABASE}`);
+  console.log(`✓ Websites that can use the API: ${allowedOrigins.filter((origin) => typeof origin === 'string').join(', ')}`);
 });
 startRealtime(server);
 
