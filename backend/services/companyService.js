@@ -54,18 +54,13 @@ const updateCompany = async (companyId, name, email, status) => {
   return result[0] && result[0].affectedRows > 0;
 };
 
-/**
- * Delete company
- */
-const deleteCompany = async (companyId) => {
-  const result = await query(
-    `UPDATE Companies
-     SET IsDeleted = 1, DeletedAt = NOW()
-     WHERE CompanyID = ? AND IFNULL(IsDeleted, 0) = 0`,
+/** Without their company, Admins can no longer log in. */
+const hasAdmin = async (companyId) => {
+  const { recordset } = await query(
+    "SELECT 1 FROM Users WHERE CompanyID = ? AND Role = 'Admin' AND IFNULL(IsDeleted, 0) = 0 LIMIT 1",
     [companyId]
   );
-
-  return result[0] && result[0].affectedRows > 0;
+  return recordset.length > 0;
 };
 
 module.exports = {
@@ -73,5 +68,5 @@ module.exports = {
   getAllCompanies,
   createCompany,
   updateCompany,
-  deleteCompany,
+  hasAdmin,
 };

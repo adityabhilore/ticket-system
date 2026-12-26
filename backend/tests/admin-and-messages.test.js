@@ -50,6 +50,29 @@ test('Admins can create a company, and editing it keeps its status', async () =>
   assert.equal((await app.login(USERS.betaClient.email)).status, 200);
 });
 
+test('a company with an Admin cannot be deleted or made inactive', async () => {
+  const send = (method, url, body, as = 'admin') => app.request(method, url, { token: app.tokens[as], body });
+  for (const url of ['/api/companies', '/api/admin/companies']) {
+    assert.equal((await send('DELETE', `${url}/${COMPANIES.support}`)).status, 403, url);
+  }
+  const inactive = { name: 'support', email: 'support@example.com', status: 'Inactive' };
+  assert.equal((await send('PUT', `/api/companies/${COMPANIES.support}`, inactive, 'manager')).status, 403);
+  assert.equal((await app.login(USERS.admin.email)).status, 200);
+
+  // Other companies can still be deleted, together with their users
+  for (const [url, id] of [['/api/companies', 50], ['/api/admin/companies', 51]]) {
+    await app.query("INSERT INTO Companies (CompanyID, Name, Email, Status) VALUES (?, 'Old', ?, 'Active')", [id, `old${id}@example.com`]);
+    await app.query(
+      "INSERT INTO Users (UserID, Name, Email, PasswordHash, CompanyID, Role) VALUES (?, 'Old user', ?, '', ?, 'Client')",
+      [id, `user${id}@example.com`, id]
+    );
+    const deleted = await send('DELETE', `${url}/${id}`);
+    assert.equal(deleted.status, 200, deleted.text);
+    const [user] = await app.query('SELECT IsDeleted FROM Users WHERE UserID = ?', [id]);
+    assert.equal(user.IsDeleted, 1, url);
+  }
+});
+
 test('product statistics load', async () => {
   const res = await app.request('GET', '/api/products/stats/overview', { token: app.tokens.admin });
   assert.equal(res.status, 200, res.text);

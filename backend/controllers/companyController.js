@@ -3,7 +3,7 @@ const {
   getAllCompanies,
   createCompany,
   updateCompany,
-  deleteCompany,
+  hasAdmin,
 } = require('../services/companyService');
 
 /**
@@ -139,6 +139,13 @@ const updateCompanyDetails = async (req, res) => {
       });
     }
 
+    if (status && status !== 'Active' && await hasAdmin(companyId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'A company with an Admin must stay active',
+      });
+    }
+
     const success = await updateCompany(companyId, name, email, status);
 
     if (!success) {
@@ -161,47 +168,10 @@ const updateCompanyDetails = async (req, res) => {
   }
 };
 
-/**
- * Delete company (admin only)
- */
-const deleteCompanyDetails = async (req, res) => {
-  try {
-    const { companyId } = req.params;
-
-    if (!companyId) {
-      return res.status(400).json({
-        success: false,
-        message: 'Company ID is required',
-      });
-    }
-
-    const success = await deleteCompany(companyId);
-
-    if (!success) {
-      return res.status(400).json({
-        success: false,
-        message: 'Failed to delete company',
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Company deleted successfully',
-    });
-  } catch (err) {
-    console.error('Delete company error:', err.message);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to delete company',
-    });
-  }
-};
-
 module.exports = {
   getCompanyDetails,
   getCompanyDetailsById,
   getAllCompaniesData,
   createNewCompany,
   updateCompanyDetails,
-  deleteCompanyDetails,
 };
