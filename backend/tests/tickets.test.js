@@ -129,6 +129,39 @@ test('the Client who raised a resolved ticket can close or reopen it', async () 
   assert.equal(comments.filter((comment) => comment.Content === 'Still broken').length, 1);
 });
 
+test('assigning an engineer starts an Open ticket, keeps any other status, and tells the engineer', async () => {
+  const id = TICKETS.alpha;
+  const assign = (ticketId, engineerId) =>
+    app.request('PUT', `/api/tickets/${ticketId}/assign`, { token: app.tokens.admin, body: { engineerId } });
+  const told = async () => (await app.query(
+    "SELECT UserID FROM Notifications WHERE Type = 'assigned' ORDER BY NotificationID"
+  )).map((row) => row.UserID);
+  const read = async () =>
+    (await app.query('SELECT StatusID, AssignedTo, ResolvedAt FROM Tickets WHERE TicketID = ?', [id]))[0];
+  const engineers = [USERS.otherEngineer.id, USERS.engineer.id];
+  await app.query('DELETE FROM Notifications');
+
+  for (const statusId of Object.values(STATUS)) {
+    const solved = [STATUS.RESOLVED, STATUS.CLOSED].includes(statusId);
+    await app.query('UPDATE Tickets SET StatusID = ?, ResolvedAt = ? WHERE TicketID = ?',
+      [statusId, solved ? '2026-01-01 10:00:00' : null, id]);
+    for (const engineerId of engineers) {
+      assert.equal((await assign(id, engineerId)).status, 200);
+      const ticket = await read();
+      assert.equal(ticket.AssignedTo, engineerId);
+      assert.equal(ticket.StatusID, statusId === STATUS.OPEN ? STATUS.IN_PROGRESS : statusId);
+      assert.equal(Boolean(ticket.ResolvedAt), solved);
+    }
+  }
+  assert.deepEqual(await told(), Object.values(STATUS).flatMap(() => engineers));
+
+  await app.query('DELETE FROM Notifications');
+  assert.equal((await assign(id, USERS.engineer.id)).status, 200); // already theirs
+  assert.equal((await assign(id, USERS.client.id)).status, 404);
+  assert.equal((await assign(9999, USERS.engineer.id)).status, 404);
+  assert.deepEqual(await told(), []);
+});
+
 test('a new ticket gets the SLA deadline of its priority', async () => {
   for (const priority of await app.query('SELECT PriorityID, Name, SLAHours FROM Priority')) {
     const res = await app.request('POST', '/api/tickets', {

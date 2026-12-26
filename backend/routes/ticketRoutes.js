@@ -565,7 +565,7 @@ router.put('/:ticketId/assign', verifyToken, authorize(['Admin']),
 
       // Verify engineer exists
       const engineerResult = await db.query(
-        'SELECT UserID, Name FROM Users WHERE UserID = ? AND Role = ?',
+        'SELECT UserID, Name FROM Users WHERE UserID = ? AND Role = ? AND IFNULL(IsDeleted, 0) = 0',
         [engineerId, 'Engineer']
       );
 
@@ -575,23 +575,22 @@ router.put('/:ticketId/assign', verifyToken, authorize(['Admin']),
 
       const engineer = engineerResult[0][0];
 
-      // Get In Progress StatusID
-      const inProgressResult = await db.query(
-        'SELECT StatusID FROM Status WHERE Name = ?',
-        ['In Progress']
+      const { recordset: [ticket] } = await db.query(
+        'SELECT Title, AssignedTo FROM Tickets WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0',
+        [ticketId]
       );
+      if (!ticket) return res.status(404).json({ success: false, message: 'Ticket not found' });
 
-      const inProgressStatus = inProgressResult[0][0];
-
-      // Update ticket — assign engineer + change status to In Progress
+      // An Open ticket was waiting for an engineer, so work starts now. Any other
+      // status stays: a new engineer does not reopen a solved ticket.
       await db.query(`
-        UPDATE Tickets
-        SET AssignedTo = ?,
-            StatusID   = ?,
-            ResolvedAt = NULL,
-            UpdatedAt  = NOW()
-        WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0
-      `, [engineerId, inProgressStatus.StatusID, ticketId]);
+        UPDATE Tickets t
+        JOIN Status s ON s.StatusID = t.StatusID
+        SET t.AssignedTo = ?,
+            t.StatusID   = IF(s.Name = 'Open', (SELECT StatusID FROM Status WHERE Name = 'In Progress'), t.StatusID),
+            t.UpdatedAt  = NOW()
+        WHERE t.TicketID = ? AND IFNULL(t.IsDeleted, 0) = 0
+      `, [engineerId, ticketId]);
 
       // Add to AuditLogs
       await db.query(`
@@ -604,11 +603,20 @@ router.put('/:ticketId/assign', verifyToken, authorize(['Admin']),
         engineer.Name
       ]);
 
-      // Send email to engineer notifying of assignment
-      const { notifyTicketAssigned } = require('../services/notificationService');
-      notifyTicketAssigned(ticketId).catch(err => {
-        console.error('⚠️ Assignment email warning (non-blocking):', err.message);
-      });
+      // Tell the engineer, unless the ticket was already theirs
+      if (ticket.AssignedTo !== engineer.UserID) {
+        await createNotification({
+          userId: engineer.UserID,
+          ticketId,
+          type: 'assigned',
+          title: 'Ticket Assigned',
+          message: `You have been assigned to ticket: ${ticket.Title}`,
+        });
+        const { notifyTicketAssigned } = require('../services/notificationService');
+        notifyTicketAssigned(ticketId).catch(err => {
+          console.error('⚠️ Assignment email warning (non-blocking):', err.message);
+        });
+      }
 
       res.json({ success: true, message: `Ticket assigned to ${engineer.Name}` });
     } catch (err) {
