@@ -187,6 +187,22 @@ a.ui-btn, a.page-back { text-decoration: none; }
 .ticket-load-more { display: flex; justify-content: center; margin-top: 14px; }
 .is-refreshing { opacity: 0.6; }
 
+/* ==================== SIDE MENU ==================== */
+/* On a low screen the links scroll, so the name above and Logout below stay visible */
+.sidebar,
+.admin-sidebar { height: 100vh; height: 100dvh; }
+.sidebar-nav,
+.admin-nav {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+.sidebar-nav > *,
+.admin-nav > * { flex-shrink: 0; }
+
 /* ==================== NOTIFICATIONS ==================== */
 .feed-filters { display: flex; flex-wrap: wrap; gap: 10px; }
 .feed-filters .ticket-filter { flex: 0 1 190px; }
