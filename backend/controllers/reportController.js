@@ -13,6 +13,7 @@ const {
   getEngineerStats,
 } = require('../services/reportService');
 const { loadReport, createExcel, createPdf } = require('../services/reportExportService');
+const { parseDays } = require('../utils/period');
 
 const EXPORT_FORMATS = {
   xlsx: { create: createExcel, type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
@@ -33,13 +34,14 @@ const isTimeZone = (value) => {
  * Query: format (xlsx or pdf), days (optional, all time without it), timeZone (optional).
  */
 const exportReport = async (req, res) => {
-  const { format, days, timeZone = 'UTC' } = req.query;
+  const { format, timeZone = 'UTC' } = req.query;
+  const days = parseDays(req.query.days);
   const badRequest = (message) => res.status(400).json({ success: false, message });
 
   if (typeof format !== 'string' || !Object.hasOwn(EXPORT_FORMATS, format)) {
     return badRequest('Format must be xlsx or pdf');
   }
-  if (days !== undefined && !(/^\d{1,4}$/.test(days) && Number(days) > 0)) {
+  if (days === undefined) {
     return badRequest('Days must be a number from 1 to 9999');
   }
   if (!isTimeZone(timeZone)) return badRequest('Unknown time zone');
@@ -48,7 +50,7 @@ const exportReport = async (req, res) => {
     const report = await loadReport({
       // Clients only ever get their own company
       companyId: req.role === 'Client' ? req.companyId : null,
-      days: days ? Number(days) : null,
+      days,
     });
     const { create, type } = EXPORT_FORMATS[format];
     const file = await create(report, timeZone);

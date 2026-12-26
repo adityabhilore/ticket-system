@@ -24,6 +24,17 @@ test('a product that is taken away from a company is no longer offered to its cl
   }
 });
 
+test('only an Admin can see the products of another company', async () => {
+  const status = async (as, companyId) =>
+    (await app.request('GET', `/api/products/company/${companyId}`, { token: app.tokens[as] })).status;
+
+  assert.equal(await status('client', COMPANIES.alpha), 200);
+  assert.equal(await status('client', COMPANIES.beta), 403);
+  assert.equal(await status('manager', COMPANIES.support), 200);
+  assert.equal(await status('manager', COMPANIES.alpha), 403);
+  assert.equal(await status('admin', COMPANIES.beta), 200);
+});
+
 test('SLA hours can be changed, with a log when the database allows one without a ticket', async () => {
   const [before] = await app.query('SELECT Name, SLAHours FROM Priority WHERE PriorityID = 1');
   const save = (slaHours) => asAdmin('PUT', '/api/admin/sla/1', { slaHours });

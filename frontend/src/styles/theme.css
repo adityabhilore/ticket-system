@@ -482,7 +482,7 @@ th,
 tr:hover .ticket-title { color: var(--brand); }
 .ticket-meta { margin-top: 2px; color: var(--ink-faint); font-size: 12px; }
 
-.report-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
+.report-table { width: 100%; min-width: 0; margin-top: 12px; border-collapse: collapse; font-size: 14px; }
 .report-table th,
 .report-table td { padding: 11px 14px; border-bottom: 1px solid var(--line-soft); text-align: right; }
 .report-table th:first-child,
@@ -491,6 +491,28 @@ tr:hover .ticket-title { color: var(--brand); }
 .report-table tr:last-child td { border-bottom: 0; }
 .report-table .is-alert { color: var(--alert); font-weight: 600; }
 .report-empty { margin: 16px 0 4px; color: var(--ink-faint); font-size: 14px; }
+
+.report-table a { color: inherit; text-decoration: none; }
+.report-table td:first-child a { color: var(--brand); }
+.report-table a:hover { text-decoration: underline; }
+
+.period-row { margin-bottom: 20px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 8px; color: var(--ink-soft); font-size: 13px; }
+.chart-key { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 3px; }
+.chart-tooltip { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-size: 13px; line-height: 1.6; }
+.chart-note { grid-column: 1 / -1; margin: 0; color: var(--ink-soft); font-size: 13px; }
+.chart-numbers { grid-column: 1 / -1; color: var(--ink-soft); font-size: 13px; }
+.chart-numbers summary { width: max-content; cursor: pointer; }
+.chart-numbers .report-table { background: #fff; }
+
+.bar-list { display: grid; gap: 14px; margin: 18px 0 4px; padding: 0; list-style: none; }
+.bar-list li { display: grid; grid-template-columns: 104px minmax(0, 1fr) 36px; align-items: center; gap: 12px; }
+.bar-list-label { color: var(--ink); font-size: 14px; }
+.bar-list-track > span { display: block; min-width: 4px; height: 14px; border-radius: 0 4px 4px 0; }
+.bar-list-value { color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+
+.stars { color: #C98A12; font-size: 16px; letter-spacing: 1px; }
+.stars > span { color: #D5D9E3; }
 
 .fact-list { margin: 12px 0 0; }
 .fact-list > div {
@@ -613,10 +635,13 @@ tr:hover .ticket-title { color: var(--brand); }
 
 /* ==================== TWO-COLUMN PAGES ==================== */
 .split-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.chart-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-bottom: 20px; }
+.chart-pair > .card { margin-bottom: 0; }
 .chart-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 20px; }
 
 @media (max-width: 1024px) {
   .split-layout,
+  .chart-pair,
   .chart-row { grid-template-columns: minmax(0, 1fr); }
   .ui-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ui-stat:last-child:nth-child(odd) { grid-column: 1 / -1; }

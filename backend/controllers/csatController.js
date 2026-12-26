@@ -1,14 +1,5 @@
-const {
-  submitCSATRating,
-  getRatingByTicket,
-  getCompanyCSATStats,
-  getCSATReportByPeriod,
-  getLowScoreTickets,
-  getCSATTrendByDate,
-  getRatingDistribution,
-  getCSATByProduct,
-} = require('../services/csatService');
-
+const { submitCSATRating, getRatingReport } = require('../services/csatService');
+const { parseDays } = require('../utils/period');
 const { query } = require('../config/database');
 
 /**
@@ -127,127 +118,19 @@ const submitRating = async (req, res) => {
 };
 
 /**
- * Get CSAT stats for dashboard
- * GET /api/csat/stats
+ * Ratings of all companies, for Managers and Admins
+ * GET /api/csat/stats?days=30
  */
 const getStats = async (req, res) => {
+  const days = parseDays(req.query.days);
+  if (days === undefined) {
+    return res.status(400).json({ success: false, message: 'Days must be a number from 1 to 9999' });
+  }
   try {
-    const { companyId, role } = req;
-
-    // Only Managers and Admins can view CSAT stats
-    if (role !== 'Manager' && role !== 'Admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied - only managers can view CSAT statistics',
-      });
-    }
-
-    // Get overall stats
-    const stats = await getCompanyCSATStats(companyId);
-
-    // Get rating distribution
-    const distribution = await getRatingDistribution(companyId);
-
-    // Get CSAT by product
-    const byProduct = await getCSATByProduct(companyId);
-
-    // Get low score tickets
-    const lowScoreTickets = await getLowScoreTickets(companyId, 3);
-
-    res.json({
-      success: true,
-      data: {
-        stats,
-        distribution,
-        byProduct,
-        lowScoreTickets,
-      },
-    });
+    res.json({ success: true, data: await getRatingReport(days) });
   } catch (err) {
     console.error('Get CSAT stats error:', err.message);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch CSAT statistics',
-    });
-  }
-};
-
-/**
- * Get CSAT report with filters
- * GET /api/csat/report?startDate=&endDate=&productId=&priorityId=
- */
-const getReport = async (req, res) => {
-  try {
-    const { companyId, role } = req;
-    const { startDate, endDate, productId, priorityId } = req.query;
-
-    // Only Managers and Admins
-    if (role !== 'Manager' && role !== 'Admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied',
-      });
-    }
-
-    // Default to last 30 days
-    const end = endDate ? new Date(endDate) : new Date();
-    const start = startDate
-      ? new Date(startDate)
-      : new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-    const filters = {};
-    if (productId) filters.productId = parseInt(productId, 10);
-    if (priorityId) filters.priorityId = parseInt(priorityId, 10);
-
-    const report = await getCSATReportByPeriod(companyId, start, end, filters);
-    const trend = await getCSATTrendByDate(companyId, start, end);
-
-    res.json({
-      success: true,
-      data: {
-        report,
-        trend,
-        dateRange: { start, end },
-      },
-    });
-  } catch (err) {
-    console.error('Get CSAT report error:', err.message);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch CSAT report',
-    });
-  }
-};
-
-/**
- * Get low-score tickets for alerts
- * GET /api/csat/low-scores
- */
-const getLowScores = async (req, res) => {
-  try {
-    const { companyId, role } = req;
-    const { threshold = 3 } = req.query;
-
-    // Only Managers and Admins
-    if (role !== 'Manager' && role !== 'Admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied',
-      });
-    }
-
-    const lowScores = await getLowScoreTickets(companyId, parseInt(threshold, 10));
-
-    res.json({
-      success: true,
-      data: lowScores,
-    });
-  } catch (err) {
-    console.error('Get low scores error:', err.message);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch low-score tickets',
-    });
+    res.status(500).json({ success: false, message: 'Failed to fetch ratings' });
   }
 };
 
@@ -338,7 +221,5 @@ const canRate = async (req, res) => {
 module.exports = {
   submitRating,
   getStats,
-  getReport,
-  getLowScores,
   canRate,
 };

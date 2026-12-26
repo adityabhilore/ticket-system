@@ -203,6 +203,7 @@ test('only the Client who created a resolved ticket can rate it, once', async ()
   await setTicketStatus(STATUS.RESOLVED);
   assert.equal((await rate('betaClient')).status, 403);
   assert.equal((await rate('taggedClient')).status, 403);
+  assert.equal((await rate('manager')).status, 403);
   assert.equal((await rate('client')).status, 201);
   assert.equal((await rate('client')).status, 400);
 

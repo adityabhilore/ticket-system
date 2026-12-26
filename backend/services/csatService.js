@@ -45,216 +45,52 @@ const submitCSATRating = async (ticketId, userId, rating, comment) => {
 };
 
 /**
- * Get rating for a specific ticket
+ * Ratings of all companies. With `days`, only ratings given since then count, and
+ * the share of rated tickets is that of the tickets finished since then.
  */
-const getRatingByTicket = async (ticketId) => {
-  const result = await query(
-    `SELECT cr.RatingID, cr.TicketID, cr.UserID, cr.Stars, cr.Comment, 
-            cr.CreatedAt, u.Name AS UserName
-     FROM CSATRatings cr
-     LEFT JOIN Users u ON cr.UserID = u.UserID
-     WHERE cr.TicketID = ?`,
-    [ticketId]
-  );
-
-  return result[0][0] || null;
-};
-
-/**
- * Get CSAT statistics for a company
- */
-const getCompanyCSATStats = async (companyId) => {
-  const result = await query(
-    `SELECT 
-       COUNT(cr.RatingID) AS TotalRatings,
-       ROUND(AVG(cr.Stars), 2) AS AverageRating,
-       SUM(CASE WHEN cr.Stars = 5 THEN 1 ELSE 0 END) AS FiveStarCount,
-       SUM(CASE WHEN cr.Stars = 4 THEN 1 ELSE 0 END) AS FourStarCount,
-       SUM(CASE WHEN cr.Stars = 3 THEN 1 ELSE 0 END) AS ThreeStarCount,
-       SUM(CASE WHEN cr.Stars = 2 THEN 1 ELSE 0 END) AS TwoStarCount,
-       SUM(CASE WHEN cr.Stars = 1 THEN 1 ELSE 0 END) AS OneStarCount,
-       SUM(CASE WHEN cr.Stars <= 3 THEN 1 ELSE 0 END) AS LowScoreCount,
-       MAX(cr.CreatedAt) AS LastRatedDate
-     FROM CSATRatings cr
-     JOIN Tickets t ON cr.TicketID = t.TicketID
-     WHERE t.CompanyID = ?`,
-    [companyId]
-  );
-
-  const data = result[0][0] || {
-    TotalRatings: 0,
-    AverageRating: 0,
-    FiveStarCount: 0,
-    FourStarCount: 0,
-    ThreeStarCount: 0,
-    TwoStarCount: 0,
-    OneStarCount: 0,
-    LowScoreCount: 0,
-  };
-
-  return data;
-};
-
-/**
- * Get CSAT report by period with filters
- */
-const getCSATReportByPeriod = async (companyId, startDate, endDate, filters = {}) => {
-  let sql = `
-    SELECT 
-      cr.RatingID,
-      cr.TicketID,
-      cr.Stars,
-      cr.Comment,
-      cr.CreatedAt,
-      t.Title,
-      t.StatusID,
-      s.Name AS StatusName,
-      p.Name AS PriorityName,
-      prod.ProductName,
-      u.Name AS CreatedByName,
-      c.Name AS CompanyName
+const getRatingReport = async (days = null) => {
+  const since = (column) => (days ? ` AND ${column} >= DATE_SUB(NOW(), INTERVAL ? DAY)` : '');
+  const params = days ? [days] : [];
+  const rowsOf = async (sql) => (await query(sql, params)).recordset;
+  const counted = `
     FROM CSATRatings cr
-    JOIN Tickets t ON cr.TicketID = t.TicketID
-    LEFT JOIN Status s ON t.StatusID = s.StatusID
-    LEFT JOIN Priority p ON t.PriorityID = p.PriorityID
-    LEFT JOIN Products prod ON t.ProductID = prod.ProductID
-    LEFT JOIN Users u ON t.CreatedBy = u.UserID
-    LEFT JOIN Companies c ON t.CompanyID = c.CompanyID
-    WHERE t.CompanyID = ? AND cr.CreatedAt >= ? AND cr.CreatedAt <= ?
-  `;
+    JOIN Tickets t ON t.TicketID = cr.TicketID AND IFNULL(t.IsDeleted, 0) = 0`;
 
-  const params = [companyId, startDate, endDate];
+  const [stars, products, [finished], ratings] = await Promise.all([
+    rowsOf(`SELECT cr.Stars AS stars, COUNT(*) AS total ${counted}
+      WHERE 1 = 1${since('cr.CreatedAt')} GROUP BY cr.Stars`),
+    rowsOf(`SELECT p.ProductID AS id, p.ProductName AS name, COUNT(*) AS total,
+        AVG(cr.Stars) AS average, COUNT(CASE WHEN cr.Stars <= 3 THEN 1 END) AS low ${counted}
+      LEFT JOIN Products p ON p.ProductID = t.ProductID
+      WHERE 1 = 1${since('cr.CreatedAt')}
+      GROUP BY p.ProductID, p.ProductName ORDER BY average, total DESC`),
+    rowsOf(`SELECT COUNT(*) AS total, COUNT(cr.RatingID) AS rated
+      FROM Tickets t LEFT JOIN CSATRatings cr ON cr.TicketID = t.TicketID
+      WHERE IFNULL(t.IsDeleted, 0) = 0 AND t.StatusID IN (4, 5)${since('t.ResolvedAt')}`),
+    rowsOf(`SELECT cr.RatingID, cr.Stars, cr.Comment, cr.CreatedAt, t.TicketID, t.Title,
+        c.Name AS CompanyName, u.Name AS UserName, e.Name AS EngineerName ${counted}
+      LEFT JOIN Companies c ON c.CompanyID = t.CompanyID
+      LEFT JOIN Users u ON u.UserID = cr.UserID
+      LEFT JOIN Users e ON e.UserID = t.AssignedTo
+      WHERE 1 = 1${since('cr.CreatedAt')}
+      ORDER BY cr.CreatedAt DESC, cr.RatingID DESC LIMIT 1000`),
+  ]);
 
-  // Apply filters
-  if (filters.productId) {
-    sql += ` AND t.ProductID = ?`;
-    params.push(filters.productId);
-  }
-
-  if (filters.priorityId) {
-    sql += ` AND t.PriorityID = ?`;
-    params.push(filters.priorityId);
-  }
-
-  if (filters.ratingMin) {
-    sql += ` AND cr.Stars >= ?`;
-    params.push(filters.ratingMin);
-  }
-
-  sql += ` ORDER BY cr.CreatedAt DESC`;
-
-  const result = await query(sql, params);
-  return result[0] || [];
+  const byStars = [5, 4, 3, 2, 1].map((value) => ({
+    stars: value,
+    total: stars.find((row) => row.stars === value)?.total || 0,
+  }));
+  const total = byStars.reduce((sum, row) => sum + row.total, 0);
+  const points = byStars.reduce((sum, row) => sum + row.stars * row.total, 0);
+  return {
+    total,
+    average: total > 0 ? points / total : null,
+    low: byStars.filter((row) => row.stars <= 3).reduce((sum, row) => sum + row.total, 0),
+    finished,
+    byStars,
+    byProduct: products.map((row) => ({ ...row, average: Number(row.average) })), // MySQL sends averages as text
+    ratings,
+  };
 };
 
-/**
- * Get low-score tickets (rating <= threshold)
- */
-const getLowScoreTickets = async (companyId, threshold = 3) => {
-  const result = await query(
-    `SELECT 
-       cr.RatingID,
-       cr.TicketID,
-       cr.Stars,
-       cr.Comment,
-       cr.CreatedAt,
-       t.Title,
-       t.Description,
-       s.Name AS StatusName,
-       p.Name AS PriorityName,
-       prod.ProductName,
-       u.Name AS CreatedByName,
-       eng.Name AS AssignedToName
-     FROM CSATRatings cr
-     JOIN Tickets t ON cr.TicketID = t.TicketID
-     LEFT JOIN Status s ON t.StatusID = s.StatusID
-     LEFT JOIN Priority p ON t.PriorityID = p.PriorityID
-     LEFT JOIN Products prod ON t.ProductID = prod.ProductID
-     LEFT JOIN Users u ON t.CreatedBy = u.UserID
-     LEFT JOIN Users eng ON t.AssignedTo = eng.UserID
-     WHERE t.CompanyID = ? AND cr.Stars <= ?
-     ORDER BY cr.Stars ASC, cr.CreatedAt DESC
-     LIMIT 20`,
-    [companyId, threshold]
-  );
-
-  return result[0] || [];
-};
-
-/**
- * Get CSAT trend by date (for charts)
- */
-const getCSATTrendByDate = async (companyId, startDate, endDate) => {
-  const result = await query(
-    `SELECT 
-       DATE(cr.CreatedAt) AS Date,
-       COUNT(cr.RatingID) AS Count,
-       ROUND(AVG(cr.Stars), 2) AS AverageRating,
-       MIN(cr.Stars) AS MinRating,
-       MAX(cr.Stars) AS MaxRating
-     FROM CSATRatings cr
-     JOIN Tickets t ON cr.TicketID = t.TicketID
-     WHERE t.CompanyID = ? AND cr.CreatedAt >= ? AND cr.CreatedAt <= ?
-     GROUP BY DATE(cr.CreatedAt)
-     ORDER BY Date ASC`,
-    [companyId, startDate, endDate]
-  );
-
-  return result[0] || [];
-};
-
-/**
- * Get rating distribution (for pie/bar chart)
- */
-const getRatingDistribution = async (companyId) => {
-  const result = await query(
-    `SELECT 
-       cr.Stars,
-       COUNT(cr.RatingID) AS Count,
-       ROUND((COUNT(cr.RatingID) / (SELECT COUNT(*) FROM CSATRatings cr2 
-              JOIN Tickets t2 ON cr2.TicketID = t2.TicketID 
-              WHERE t2.CompanyID = ?)) * 100, 1) AS Percentage
-     FROM CSATRatings cr
-     JOIN Tickets t ON cr.TicketID = t.TicketID
-     WHERE t.CompanyID = ?
-     GROUP BY cr.Stars
-     ORDER BY cr.Stars DESC`,
-    [companyId, companyId]
-  );
-
-  return result[0] || [];
-};
-
-/**
- * Get CSAT by product (for detailed analysis)
- */
-const getCSATByProduct = async (companyId) => {
-  const result = await query(
-    `SELECT 
-       prod.ProductID,
-       prod.ProductName,
-       COUNT(cr.RatingID) AS Count,
-       ROUND(AVG(cr.Stars), 2) AS AverageRating,
-       SUM(CASE WHEN cr.Stars <= 3 THEN 1 ELSE 0 END) AS LowScoreCount
-     FROM CSATRatings cr
-     JOIN Tickets t ON cr.TicketID = t.TicketID
-     LEFT JOIN Products prod ON t.ProductID = prod.ProductID
-     WHERE t.CompanyID = ?
-     GROUP BY prod.ProductID, prod.ProductName
-     ORDER BY AverageRating ASC`,
-    [companyId]
-  );
-
-  return result[0] || [];
-};
-
-module.exports = {
-  submitCSATRating,
-  getRatingByTicket,
-  getCompanyCSATStats,
-  getCSATReportByPeriod,
-  getLowScoreTickets,
-  getCSATTrendByDate,
-  getRatingDistribution,
-  getCSATByProduct,
-};
+module.exports = { submitCSATRating, getRatingReport };
