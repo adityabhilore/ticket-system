@@ -748,6 +748,20 @@ tr:hover .ticket-title { color: var(--brand); }
 .ticket-next { margin: 12px 0 0; padding-left: 18px; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
 .ticket-next li + li { margin-top: 8px; }
 
+/* ==================== USERS AND COMPANIES ==================== */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.form-page { max-width: 824px; }
+.form-page .ticket-form + .ticket-card { margin-top: 20px; }
+.list-filters { display: flex; flex-wrap: wrap; align-items: center; }
+.list-filters .ui-input { flex: 1 1 160px; }
+.list-filters input.ui-input { flex: 3 1 260px; }
+.list-table th { text-align: left; }
+.list-actions { width: 1%; cursor: default; text-align: right; }
+.detail-card .ticket-details { margin: 0; font-size: 14px; }
+.detail-card .ticket-details div { padding: 11px 0; border-bottom: 1px solid var(--line-soft); }
+.detail-card .ticket-details div:last-child { border-bottom: 0; }
+.detail-card .page-actions { margin: 8px 0 0 -8px; }
+
 /* ==================== PHONES ==================== */
 @media (max-width: 768px) {
   /* A top bar, so the menu button no longer sits on top of the page title */
@@ -808,6 +822,10 @@ tr:hover .ticket-title { color: var(--brand); }
   .ticket-table-stack td { padding: 0 !important; border: 0; }
   .ticket-table-stack td.ticket-cell { flex: 1 1 calc(100% - 70px); }
   .ticket-table-stack td.ticket-id { align-self: flex-start; padding-top: 1px !important; }
+
+  .list-table thead, .list-table .list-date { display: none; }
+  .list-table td[data-label]::after { content: ' ' attr(data-label); color: var(--ink-soft); }
+  .list-table .list-actions { width: auto; margin-left: auto; }
 
   .notif-tabs { margin: 0 16px 16px; }
   .notif-row { flex-wrap: wrap; }
