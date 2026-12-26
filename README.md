@@ -212,7 +212,8 @@ Never commit `.env` files. Git already ignores `.env`.
 | `JWT_EXPIRE` | No | How long a login lasts. Default: `7d` |
 | `PORT` | No | Backend port. Default: `5000` |
 | `NODE_ENV` | No | `development` or `production` |
-| `FRONTEND_URL` | When live | Address of the frontend, used in email links. Default: `http://localhost:3000` |
+| `FRONTEND_URL` | When live | Address of the frontend, used in email links. Only this website can use the API. Default: `http://localhost:3000` |
+| `CORS_ORIGIN` | No | Other websites that may use the API, separated by commas, for example `https://www.example.com` |
 | `BACKEND_URL` | When live | Address of the backend, used in the confirm and reopen links. Default: `http://localhost:5000` |
 | `SMTP_HOST`, `SMTP_PORT` | For sending email | Mail server and port. Port `465` uses a secure connection from the start |
 | `SMTP_USER`, `SMTP_PASS` | For sending email | Mail login. Gmail needs an app password |
@@ -443,7 +444,7 @@ Before putting the app online:
 - [ ] Create the live database with `node scripts/setup-database.js`, or run the migrations if you move an existing one
 - [ ] Keep `backend/uploads/` on storage that survives a restart or new release, or uploaded files will be lost
 - [ ] Use HTTPS, and a host that allows WebSocket connections
-- [ ] Limit which websites can call the API: `cors()` in `backend/server.js` and `cors` in `backend/services/realtime.js` allow all of them now
+- [ ] Check the line `Websites that can use the API` when the backend starts. With `NODE_ENV=production`, only `FRONTEND_URL` and `CORS_ORIGIN` are allowed; otherwise every localhost address is too
 - [ ] Run only one copy of the backend. The scheduled jobs, live updates and rate limits are not built for several copies
 - [ ] Send a test email, and check that its links open the right address
 - [ ] Back up the database and the uploads folder regularly

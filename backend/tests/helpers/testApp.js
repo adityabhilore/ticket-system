@@ -81,7 +81,8 @@ const seed = async (db) => {
   }
 };
 
-const startTestApp = async () => {
+/** `settings` replaces values from backend/.env for the server. */
+const startTestApp = async (settings = {}) => {
   require('dotenv').config({ path: path.join(BACKEND_DIR, '.env') });
   const { DB_HOST = 'localhost', DB_USER, DB_PASSWORD, DB_PORT } = process.env;
 
@@ -143,6 +144,7 @@ const startTestApp = async () => {
       SMTP_PORT: '1',
       // Turns off reading the support inbox.
       GMAIL_CLIENT_ID: 'your-disabled-in-tests',
+      ...settings,
     };
     server = spawn(process.execPath, ['server.js'], { cwd: BACKEND_DIR, env });
     server.stdout.on('data', (chunk) => { output += chunk; });
