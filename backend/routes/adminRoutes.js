@@ -122,6 +122,7 @@ router.get('/tickets', async (req, res) => {
         t.SLADeadline,
         t.CreatedAt,
         t.UpdatedAt,
+        t.ResolvedAt,
         s.StatusID,
         s.Name AS StatusName,
         p.PriorityID,
@@ -418,7 +419,7 @@ router.get('/reports', async (req, res) => {
     const slaResult = await db.query(`
       SELECT
         COUNT(*) as total,
-        SUM(CASE WHEN IsOverdue = FALSE THEN 1 ELSE 0 END) as onTime
+        SUM(CASE WHEN ResolvedAt <= SLADeadline THEN 1 ELSE 0 END) as onTime
       FROM Tickets
       WHERE StatusID IN (SELECT StatusID FROM Status WHERE StatusID IN (4, 5))
         AND IFNULL(IsDeleted, 0) = 0
@@ -431,7 +432,7 @@ router.get('/reports', async (req, res) => {
     // Overdue breakdown: resolved vs pending
     const overdueBreakdownResult = await db.query(`
       SELECT
-        SUM(CASE WHEN IsOverdue = 1 AND StatusID IN (4, 5) THEN 1 ELSE 0 END) as overdue_resolved,
+        SUM(CASE WHEN ResolvedAt > SLADeadline AND StatusID IN (4, 5) THEN 1 ELSE 0 END) as overdue_resolved,
         SUM(CASE WHEN SLADeadline < NOW() AND StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) as overdue_pending
       FROM Tickets
       WHERE IFNULL(IsDeleted, 0) = 0
@@ -443,7 +444,7 @@ router.get('/reports', async (req, res) => {
     // Average resolution time (hours)
     const avgResolutionResult = await db.query(`
       SELECT
-        AVG(TIMESTAMPDIFF(HOUR, CreatedAt, UpdatedAt)) as avgHours
+        AVG(TIMESTAMPDIFF(HOUR, CreatedAt, ResolvedAt)) as avgHours
       FROM Tickets
       WHERE StatusID IN (4, 5) AND IFNULL(IsDeleted, 0) = 0
     `);
@@ -484,7 +485,7 @@ router.get('/reports', async (req, res) => {
       SELECT
         DATE_FORMAT(CreatedAt, '%a %m/%d') as day,
         COUNT(*) as total,
-        SUM(CASE WHEN IsOverdue = 0 THEN 1 ELSE 0 END) as onTime
+        SUM(CASE WHEN ResolvedAt <= SLADeadline THEN 1 ELSE 0 END) as onTime
       FROM Tickets
       WHERE StatusID IN (4, 5)
         AND CreatedAt >= DATE_SUB(NOW(), INTERVAL 7 DAY)

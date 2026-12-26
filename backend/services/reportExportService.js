@@ -20,7 +20,7 @@ const loadReport = async ({ companyId = null, days = null }) => {
   const now = new Date();
   const [ticketResult, companyResult, engineerResult] = await Promise.all([
     query(
-      `SELECT t.TicketID, t.Title, t.CompanyID, t.AssignedTo, t.CreatedAt, t.UpdatedAt, t.SLADeadline,
+      `SELECT t.TicketID, t.Title, t.CompanyID, t.AssignedTo, t.CreatedAt, t.UpdatedAt, t.ResolvedAt, t.SLADeadline,
               s.Name AS StatusName, p.Name AS PriorityName, c.Name AS CompanyName,
               creator.Name AS CreatedByName, assignee.Name AS AssignedToName
        FROM Tickets t
@@ -52,21 +52,22 @@ const loadReport = async ({ companyId = null, days = null }) => {
     return {
       ...ticket,
       finished,
-      onTime: finished && Boolean(deadline) && ticket.UpdatedAt <= deadline,
+      onTime: finished && Boolean(ticket.ResolvedAt && deadline) && ticket.ResolvedAt <= deadline,
       overdue: !finished && Boolean(deadline) && deadline < now,
     };
   });
 
   const count = (list) => {
     const finished = list.filter((ticket) => ticket.finished);
+    const timed = finished.filter((ticket) => ticket.ResolvedAt);
     return {
       total: list.length,
       open: list.length - finished.length,
       finished: finished.length,
       overdue: list.filter((ticket) => ticket.overdue).length,
       onTime: finished.filter((ticket) => ticket.onTime).length,
-      averageHours: finished.length
-        ? finished.reduce((sum, ticket) => sum + (ticket.UpdatedAt - ticket.CreatedAt), 0) / finished.length / HOUR
+      averageHours: timed.length
+        ? timed.reduce((sum, ticket) => sum + (ticket.ResolvedAt - ticket.CreatedAt), 0) / timed.length / HOUR
         : null,
     };
   };
@@ -181,6 +182,7 @@ const createExcel = async (report, timeZone) => {
       ['Assigned to', 22, (row) => text(row.AssignedToName)],
       ['Created', 20, (row) => date(row.CreatedAt)],
       ['Due', 20, (row) => date(row.SLADeadline)],
+      ['Solved', 20, (row) => date(row.ResolvedAt)],
       ['Last updated', 20, (row) => date(row.UpdatedAt)],
       ['Overdue', 12, (row) => text(row.overdue ? 'Yes' : 'No')],
       ['Finished on time', 18, (row) => text(row.finished ? (row.onTime ? 'Yes' : 'No') : '')],

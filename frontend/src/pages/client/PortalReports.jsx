@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { STATUS_COLORS, PRIORITY_COLORS } from '../../constants/statusConfig';
-import { isFinished, isOverdue, formatDuration } from '../../utils/sla';
+import { isFinished, isSolvedOnTime, isOverdue, formatDuration } from '../../utils/sla';
 import StatStrip from '../../components/ui/StatStrip';
 import ExportButtons from '../../components/ui/ExportButtons';
 import { StatusBadge, PriorityLabel } from '../../components/ui/TicketLabels';
@@ -43,7 +43,7 @@ export default function PortalReports() {
   tickets.forEach((ticket) => {
     if (ticket.StatusName in statusCounts) statusCounts[ticket.StatusName]++;
     if (ticket.PriorityName in priorityCounts) priorityCounts[ticket.PriorityName]++;
-    if (isFinished(ticket) && new Date(ticket.UpdatedAt) <= new Date(ticket.SLADeadline)) slaMet++;
+    if (isSolvedOnTime(ticket)) slaMet++;
   });
   const overdueCount = tickets.filter((ticket) => isOverdue(ticket)).length;
 
@@ -145,10 +145,10 @@ export default function PortalReports() {
 
   /** Average time from raised to resolved, or null when none are resolved yet. */
   const getAverageTime = (priority) => {
-    const done = tickets.filter((ticket) => ticket.PriorityName === priority && isFinished(ticket));
+    const done = tickets.filter((ticket) => ticket.PriorityName === priority && isFinished(ticket) && ticket.ResolvedAt);
     if (done.length === 0) return null;
     const total = done.reduce(
-      (sum, ticket) => sum + (new Date(ticket.UpdatedAt) - new Date(ticket.CreatedAt)),
+      (sum, ticket) => sum + (new Date(ticket.ResolvedAt) - new Date(ticket.CreatedAt)),
       0
     );
     return formatDuration(total / done.length);

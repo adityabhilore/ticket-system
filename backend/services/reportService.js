@@ -51,7 +51,7 @@ const getSLAComplianceReport = async (companyId) => {
     `SELECT
       COUNT(*) AS TotalTickets,
       SUM(CASE WHEN s.Name IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS CompletedTickets,
-      SUM(CASE WHEN s.Name IN ('Resolved', 'Closed') AND t.UpdatedAt <= t.SLADeadline THEN 1 ELSE 0 END) AS CompletedOnTime,
+      SUM(CASE WHEN s.Name IN ('Resolved', 'Closed') AND t.ResolvedAt <= t.SLADeadline THEN 1 ELSE 0 END) AS CompletedOnTime,
       SUM(CASE WHEN t.SLADeadline < NOW() AND s.Name NOT IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) AS OverdueCount
      FROM Tickets t
      JOIN Status s ON t.StatusID = s.StatusID

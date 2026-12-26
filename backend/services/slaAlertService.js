@@ -122,7 +122,7 @@ const sendSlaAlerts = async () => {
   for (const { ticket, level } of due) {
     try {
       // Claim the alert first, so two runs at once cannot both send it.
-      // UpdatedAt is kept, because reports use it.
+      // UpdatedAt is kept: an alert is not an edit of the ticket.
       const claimed = await query(
         `UPDATE Tickets
          SET SLAAlertLevel = ?, IsOverdue = IF(? = ${BREACHED}, 1, IsOverdue), UpdatedAt = UpdatedAt
