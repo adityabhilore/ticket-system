@@ -1,7 +1,6 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
-const { emitToUser } = require('../services/realtime');
 
 const {
   login,
@@ -14,6 +13,13 @@ const {
   forgotPasswordValidationRules,
   resetPasswordValidationRules,
 } = require('../controllers/authController');
+const {
+  listNotifications,
+  getUnreadCount,
+  markAsRead,
+  markAllAsRead,
+  listEmails,
+} = require('../controllers/notificationController');
 
 const { verifyToken, authorize, checkNewUserRole } = require('../middleware/authMiddleware');
 const { handleValidationErrors } = require('../middleware/validationMiddleware');
@@ -81,122 +87,27 @@ router.get('/me', verifyToken, getCurrentUser);
 
 /**
  * GET /api/auth/notifications
- * Get all notifications for current user
+ * Notifications of the current user. Query: search, type, read, before, limit
  */
-router.get('/notifications', verifyToken, async (req, res) => {
-  try {
-    const { userId, role, companyId } = req;
-    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-    const requestedLimit = parseInt(req.query.limit, 10) || 25;
-    const limit = Math.min(Math.max(requestedLimit, 1), 100);
-    const offset = (page - 1) * limit;
-
-    let whereSql = `
-      FROM Notifications n
-      LEFT JOIN Tickets t ON t.TicketID = n.TicketID
-      WHERE n.UserID = ?
-    `;
-    const params = [userId];
-
-    if (role === 'Client') {
-      whereSql += ' AND (n.TicketID IS NULL OR t.CompanyID = ?)';
-      params.push(companyId);
-    }
-
-    if (role === 'Engineer') {
-      whereSql += ' AND (n.TicketID IS NULL OR t.AssignedTo = ?)';
-      params.push(userId);
-    }
-
-    const countSql = `SELECT COUNT(*) AS total ${whereSql}`;
-    const countResult = await db.query(countSql, params);
-    const total = countResult[0]?.[0]?.total || 0;
-
-    const sql = `
-      SELECT n.NotificationID, n.TicketID, n.Type, n.Title, n.Message, n.IsRead, n.CreatedAt
-      ${whereSql}
-      ORDER BY n.CreatedAt DESC
-      LIMIT ? OFFSET ?
-    `;
-
-    const result = await db.query(sql, [...params, limit, offset]);
-    const data = result[0] || [];
-
-    res.json({
-      data,
-      page,
-      limit,
-      total,
-      hasMore: offset + data.length < total,
-    });
-  } catch(err) {
-    console.error(err);
-    res.status(500).json({ message: 'Failed to fetch notifications' });
-  }
-});
+router.get('/notifications', verifyToken, listNotifications);
 
 /**
  * GET /api/auth/notifications/unread
  * Get unread notification count
  */
-router.get('/notifications/unread', verifyToken, async (req, res) => {
-  try {
-    const { userId, role, companyId } = req;
+router.get('/notifications/unread', verifyToken, getUnreadCount);
 
-    let sql = `
-      SELECT COUNT(*) as count
-      FROM Notifications n
-      LEFT JOIN Tickets t ON t.TicketID = n.TicketID
-      WHERE n.UserID = ? AND n.IsRead = 0
-    `;
-    const params = [userId];
-
-    if (role === 'Client') {
-      sql += ' AND (n.TicketID IS NULL OR t.CompanyID = ?)';
-      params.push(companyId);
-    }
-
-    if (role === 'Engineer') {
-      sql += ' AND (n.TicketID IS NULL OR t.AssignedTo = ?)';
-      params.push(userId);
-    }
-
-    const result = await db.query(sql, params);
-    const count = result[0][0]?.count || 0;
-    res.json({ unreadCount: count });
-  } catch(err) {
-    console.error(err);
-    res.status(500).json({ message: 'Failed to fetch unread count' });
-  }
-});
+/**
+ * PUT /api/auth/notifications/read
+ * Mark all notifications as read
+ */
+router.put('/notifications/read', verifyToken, markAllAsRead);
 
 /**
  * PUT /api/auth/notifications/:notificationId/read
  * Mark notification as read
  */
-router.put('/notifications/:notificationId/read', verifyToken, async (req, res) => {
-  try {
-    const { notificationId } = req.params;
-    const { userId } = req;
-    const result = await db.query(
-      `UPDATE Notifications
-       SET IsRead = 1, ReadAt = NOW()
-       WHERE NotificationID = ? AND UserID = ?`,
-      [notificationId, userId]
-    );
-
-    const affectedRows = result[0]?.affectedRows || result.affectedRows || 0;
-    if (affectedRows === 0) {
-      return res.status(404).json({ message: 'Notification not found' });
-    }
-    emitToUser(userId, 'notifications:changed');
-
-    res.json({ success: true });
-  } catch(err) {
-    console.error(err);
-    res.status(500).json({ message: 'Failed to mark notification as read' });
-  }
-});
+router.put('/notifications/:notificationId/read', verifyToken, markAsRead);
 
 /**
  * GET /api/auth/inbound-emails
@@ -261,61 +172,9 @@ router.get('/inbound-emails', verifyToken, async (req, res) => {
 
 /**
  * GET /api/auth/emails
- * Get outbound email notifications for current user
+ * Emails sent to the current user. Query: search, status, before, limit
  */
-router.get('/emails', verifyToken, async (req, res) => {
-  try {
-    const { userId } = req;
-    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-    const requestedLimit = parseInt(req.query.limit, 10) || 25;
-    const limit = Math.min(Math.max(requestedLimit, 1), 100);
-    const offset = (page - 1) * limit;
-
-    // Match by recipient email of the logged-in user.
-    const countSql = `
-      SELECT COUNT(*) AS total
-      FROM EmailNotifications e
-      WHERE e.RecipientEmail IN (SELECT Email FROM Users WHERE UserID = ?)
-    `;
-    const countResult = await db.query(countSql, [userId]);
-    const total = countResult[0]?.[0]?.total || 0;
-
-    const sql = `
-      SELECT
-        e.NotificationID AS EmailNotificationID,
-        e.TicketID,
-        e.TemplateType,
-        e.RecipientEmail,
-        e.RecipientName,
-        e.RecipientRole,
-        e.Subject,
-        e.EmailBody,
-        e.Status,
-        e.SentAt,
-        t.Title AS TicketTitle,
-        CONCAT('#', t.TicketID) AS TicketNumber
-      FROM EmailNotifications e
-      LEFT JOIN Tickets t ON t.TicketID = e.TicketID
-      WHERE e.RecipientEmail IN (SELECT Email FROM Users WHERE UserID = ?)
-      ORDER BY e.SentAt DESC
-      LIMIT ? OFFSET ?
-    `;
-
-    const result = await db.query(sql, [userId, limit, offset]);
-    const data = result[0] || [];
-
-    res.json({
-      data,
-      page,
-      limit,
-      total,
-      hasMore: offset + data.length < total,
-    });
-  } catch (err) {
-    console.error('Failed to fetch emails:', err);
-    res.status(500).json({ message: 'Failed to fetch email notifications' });
-  }
-});
+router.get('/emails', verifyToken, listEmails);
 
 /**
  * POST /api/auth/test-email-trigger (DEVELOPMENT ONLY)

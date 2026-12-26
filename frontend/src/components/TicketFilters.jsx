@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PRIORITY_COLORS } from '../constants/statusConfig';
 import api from '../services/api';
+import SearchInput from './ui/SearchInput';
 
 const STATUSES = [
   ['active', 'Not finished'],
@@ -21,32 +22,9 @@ const SORTS = [['oldest', 'Oldest first'], ['priority', 'Most urgent first'], ['
  */
 export default function TicketFilters({ list, staff = false, ownTickets = false, children }) {
   const { filters, setFilters, clearFilters, isFiltered } = list;
-  const [text, setText] = useState(filters.search);
   const [options, setOptions] = useState({ companies: [], engineers: [] });
   const [open, setOpen] = useState(false); // only matters on a phone, where the filters start hidden
   const chosen = ['status', 'priority', 'company', 'engineer', 'days', 'sort'].filter((key) => filters[key]).length;
-  const applied = useRef(filters.search);
-  const apply = useRef();
-  apply.current = (search) => setFilters({ search });
-
-  // The address changed without typing, for example with the browser's Back button
-  useEffect(() => {
-    if (filters.search !== applied.current) {
-      applied.current = filters.search;
-      setText(filters.search);
-    }
-  }, [filters.search]);
-
-  // Search shortly after the user stops typing
-  useEffect(() => {
-    const search = text.trim();
-    if (search === applied.current) return undefined;
-    const timer = setTimeout(() => {
-      applied.current = search;
-      apply.current(search);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [text]);
 
   useEffect(() => {
     if (!staff) return undefined;
@@ -85,15 +63,9 @@ export default function TicketFilters({ list, staff = false, ownTickets = false,
 
   return (
     <div className="ticket-filters" role="search">
-      <input
-        type="search"
-        className="ui-input ticket-search"
-        aria-label="Search tickets"
+      <SearchInput className="ui-input ticket-search" aria-label="Search tickets"
         placeholder="Search by ticket number or title"
-        maxLength={200}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+        value={filters.search} onSearch={(search) => setFilters({ search })} />
       <div id="ticket-filter-row" className={`ticket-filter-row${open ? ' is-open' : ''}`}>
         {select('status', 'Status', 'All statuses', STATUSES)}
         {select('priority', 'Priority', 'All priorities', PRIORITIES)}
@@ -111,7 +83,7 @@ export default function TicketFilters({ list, staff = false, ownTickets = false,
         {staff && quick('overdue', '1', 'Overdue')}
         {staff && !ownTickets && quick('engineer', 'none', 'Not assigned')}
         {isFiltered && (
-          <button type="button" className="row-action" onClick={() => { setText(''); clearFilters(); }}>
+          <button type="button" className="row-action" onClick={clearFilters}>
             Clear filters
           </button>
         )}

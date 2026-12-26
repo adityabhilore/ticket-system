@@ -22,12 +22,11 @@ import TicketDetail from './pages/manager/TicketDetail.jsx';
 import TicketActivityLog from './pages/manager/TicketActivityLog';
 import Overdue from './pages/manager/Overdue';
 import Reports from './pages/manager/Reports';
-import Notifications from './pages/manager/Notifications';
+import Notifications from './pages/Notifications';
 import Messages from './pages/manager/Messages.jsx';
 import Settings from './pages/manager/Settings';
 
 // Client Pages
-import ClientNotifications from './pages/client/ClientNotifications';
 import PortalLayout from './pages/client/PortalLayout';
 import PortalDashboard from './pages/client/PortalDashboard';
 import PortalTickets from './pages/client/PortalTickets';
@@ -142,7 +141,7 @@ function App() {
             <Route path="activity" element={<PortalActivity />} />
             <Route path="profile" element={<PortalProfile />} />
             <Route path="messages" element={<Messages />} />
-            <Route path="notifications" element={<ClientNotifications />} />
+            <Route path="notifications" element={<Notifications />} />
             <Route path="help" element={<HelpArticles />} />
             <Route path="help/:id" element={<HelpArticle />} />
           </Route>
