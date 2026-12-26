@@ -7,8 +7,8 @@ const {
   getAllCompaniesData,
   createNewCompany,
   updateCompanyDetails,
-  deleteCompanyDetails,
 } = require('../controllers/companyController');
+const { deleteCompany } = require('../controllers/adminController');
 
 const { verifyToken, authorize, companyFilter } = require('../middleware/authMiddleware');
 
@@ -51,8 +51,8 @@ router.get('/:companyId', authorize(['Manager', 'Admin']), getCompanyDetailsById
 
 /**
  * DELETE /api/companies/:companyId
- * Delete company (Admin only)
+ * Delete company and its users (Admin only), same as DELETE /api/admin/companies/:companyId
  */
-router.delete('/:companyId', authorize(['Admin']), deleteCompanyDetails);
+router.delete('/:companyId', authorize(['Admin']), deleteCompany);
 
 module.exports = router;

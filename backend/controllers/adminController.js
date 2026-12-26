@@ -1,5 +1,6 @@
 const { query } = require('../config/database');
 const { hashPassword } = require('../utils/auth');
+const { hasAdmin } = require('../services/companyService');
 const { disconnectUser } = require('../services/realtime');
 
 /**
@@ -271,6 +272,13 @@ const deleteCompany = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Company not found',
+      });
+    }
+
+    if (await hasAdmin(companyId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Cannot delete a company that has an Admin',
       });
     }
 
