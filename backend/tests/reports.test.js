@@ -112,10 +112,10 @@ test('a ticket solved on time stays on time in every report when it is closed or
   await app.runSlaCheck();
   assert.deepEqual(await onTime(), solved);
 
-  // Solving it again after a reopen counts from the new time
+  // Reopening gives it a new deadline, so solving it again now is on time
   await setStatus(STATUS.REOPENED);
   assert.equal((await onTime()).solved, null);
   await setStatus(STATUS.CLOSED);
   const again = await onTime();
-  assert.deepEqual([again.admin, again.trend, again.manager], [0, 0, 0]);
+  assert.deepEqual([again.admin, again.trend, again.manager], [100, 100, 100]);
 });

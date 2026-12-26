@@ -33,7 +33,7 @@ export const getSla = (ticket, now = Date.now()) => {
   const left = deadline - now;
   if (left <= 0) return { tone: 'overdue', text: `${formatDuration(left)} overdue`, used: 100 };
 
-  const total = deadline - new Date(ticket.CreatedAt).getTime();
+  const total = deadline - new Date(ticket.ReopenedAt || ticket.CreatedAt).getTime();
   const used = total > 0 ? Math.min(100, Math.max(0, 100 - (left / total) * 100)) : 0;
   return {
     tone: used >= 75 ? 'soon' : 'ok',

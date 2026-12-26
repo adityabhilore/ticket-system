@@ -89,7 +89,7 @@ const emailAlert = async (ticket, alert, user) => {
 
 /**
  * Warn about tickets close to or past their deadline. Each level is sent once
- * per ticket; if several were reached since the last run, only the highest is.
+ * per ticket, and again after it is reopened; if several were reached since the last run, only the highest is.
  *
  * @returns {number} how many tickets an alert was raised for
  */
@@ -97,8 +97,8 @@ const sendSlaAlerts = async () => {
   const { recordset: tickets } = await query(
     `SELECT t.TicketID, t.Title, t.AssignedTo, t.SLADeadline, t.SLAAlertLevel,
             p.Name AS PriorityName, e.Name AS EngineerName,
-            TIMESTAMPDIFF(SECOND, t.CreatedAt, NOW()) AS SecondsUsed,
-            TIMESTAMPDIFF(SECOND, t.CreatedAt, t.SLADeadline) AS SecondsAllowed,
+            TIMESTAMPDIFF(SECOND, COALESCE(t.ReopenedAt, t.CreatedAt), NOW()) AS SecondsUsed,
+            TIMESTAMPDIFF(SECOND, COALESCE(t.ReopenedAt, t.CreatedAt), t.SLADeadline) AS SecondsAllowed,
             TIMESTAMPDIFF(SECOND, NOW(), t.SLADeadline) AS SecondsLeft
      FROM Tickets t
      JOIN Status s ON s.StatusID = t.StatusID

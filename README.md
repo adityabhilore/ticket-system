@@ -87,9 +87,11 @@ The default hours for each priority are:
 | Medium | 24 |
 | Low | 48 |
 
-Changing the hours only affects new tickets.
+Changing the hours only affects tickets raised or reopened afterwards.
 
-A job runs every 5 minutes and sends these warnings. Each one is sent once per ticket, and none are sent while a ticket is On Hold, Resolved or Closed.
+When a Resolved or Closed ticket is reopened, it gets a new deadline with the full hours of its priority, and the warnings below start again.
+
+A job runs every 5 minutes and sends these warnings. Each one is sent once per deadline, and none are sent while a ticket is On Hold, Resolved or Closed.
 
 | Time used | Who is warned |
 |---|---|
@@ -178,6 +180,7 @@ node migrations/add-password-resets.js
 node migrations/add-sla-alerts-and-attachments.js
 node migrations/add-articles.js
 node migrations/add-resolved-at.js
+node migrations/add-reopened-at.js
 ```
 
 ### 6. Create the first Admin

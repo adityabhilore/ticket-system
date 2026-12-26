@@ -2,6 +2,7 @@ const db           = require('../config/database');
 const { createNotification } = require('./inAppNotificationService');
 const gmailService = require('./gmailService');
 const { getNextEngineer } = require('./roundRobinService');
+const { reopenTicket } = require('./ticketReopenService');
 const {
   notifyTicketCreated,
   notifyTicketReopened,
@@ -244,18 +245,9 @@ const handleReplyEmail = async (email, inboundEmailId, gmailThreadId) => {
     }
 
     // ── REOPEN THE TICKET ──
-    const statusResult = await db.query(
-      "SELECT StatusID FROM Status WHERE Name='Reopened'"
-    );
-    const reopenedStatus = statusResult[0]?.[0];
-
-    await db.query(`
-      UPDATE Tickets
-      SET StatusID=?, IsOverdue=FALSE, ResolvedAt=NULL,
-          ReopenToken=NULL, ReopenTokenExp=NULL,
-          UpdatedAt=NOW()
-      WHERE TicketID=?
-    `, [reopenedStatus.StatusID, ticket.TicketID]);
+    if (!(await reopenTicket(ticket.TicketID))) {
+      throw new Error(`Ticket #${ticket.TicketID} could not be reopened`);
+    }
 
     // Add audit log
     await db.query(`

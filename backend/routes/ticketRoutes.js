@@ -5,6 +5,7 @@ const { verifyToken, authorize } = require('../middleware/authMiddleware');
 const { buildTicketFilter } = require('../services/ticketFilterService');
 const { getNextEngineer } = require('../services/roundRobinService');
 const { createNotification } = require('../services/inAppNotificationService');
+const { FINISHED, reopenTicket } = require('../services/ticketReopenService');
 
 // Activity that is only for staff: SLA alerts, and internal notes, whose log
 // entry contains the start of the note
@@ -135,6 +136,7 @@ router.get('/:ticketId', verifyToken, async (req, res) => {
         t.CreatedAt,
         t.UpdatedAt,
         t.ResolvedAt,
+        t.ReopenedAt,
         s.StatusID,
         s.Name AS StatusName,
         p.PriorityID,
@@ -399,13 +401,20 @@ router.put('/:ticketId/status', verifyToken, authorize(['Engineer', 'Manager']),
 
       const newStatus = newStatusResult[0][0];
 
-      // Closing a Resolved ticket keeps the time it was solved. Reopening clears it.
-      await db.query(`
-        UPDATE Tickets
-        SET StatusID = ?, UpdatedAt = NOW(),
-            ResolvedAt = IF(?, COALESCE(ResolvedAt, NOW()), NULL)
-        WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0
-      `, [statusId, ['Resolved', 'Closed'].includes(newStatus.Name), ticketId]);
+      const finishes = FINISHED.includes(newStatus.Name);
+      if (FINISHED.includes(ticketAccess.oldStatus) && !finishes) {
+        if (!(await reopenTicket(ticketId, { to: newStatus.Name }))) {
+          return res.status(409).json({ success: false, message: 'This ticket has changed. Please look at it again.' });
+        }
+      } else {
+        // Closing a Resolved ticket keeps the time it was solved
+        await db.query(`
+          UPDATE Tickets
+          SET StatusID = ?, UpdatedAt = NOW(),
+              ResolvedAt = IF(?, COALESCE(ResolvedAt, NOW()), NULL)
+          WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0
+        `, [statusId, finishes, ticketId]);
+      }
 
       // Add to AuditLogs
       await db.query(`
@@ -497,15 +506,18 @@ router.post('/:ticketId/answer', verifyToken, authorize(['Client']), async (req,
 
     // Only while it is still Resolved, so a double click or an old page changes nothing.
     const newStatus = fixed ? 'Closed' : 'Reopened';
-    const updated = await db.query(
-      `UPDATE Tickets
-       SET StatusID = (SELECT StatusID FROM Status WHERE Name = ?),
-           ReopenToken = NULL, ReopenTokenExp = NULL, UpdatedAt = NOW()
-           ${fixed ? '' : ', IsOverdue = 0, ResolvedAt = NULL'}
-       WHERE TicketID = ? AND StatusID = (SELECT StatusID FROM Status WHERE Name = 'Resolved')`,
-      [newStatus, ticketId]
-    );
-    if (updated[0].affectedRows === 0) {
+    const closeTicket = async () => {
+      const result = await db.query(
+        `UPDATE Tickets
+         SET StatusID = (SELECT StatusID FROM Status WHERE Name = 'Closed'),
+             ReopenToken = NULL, ReopenTokenExp = NULL, UpdatedAt = NOW()
+         WHERE TicketID = ? AND StatusID = (SELECT StatusID FROM Status WHERE Name = 'Resolved')`,
+        [ticketId]
+      );
+      return result[0].affectedRows > 0;
+    };
+    const changed = fixed ? await closeTicket() : await reopenTicket(ticketId, { from: ['Resolved'] });
+    if (!changed) {
       return res.status(409).json({ success: false, message: 'This ticket has changed. Please look at it again.' });
     }
 
@@ -679,6 +691,7 @@ router.get('/', verifyToken, async (req, res) => {
         t.CreatedAt,
         t.UpdatedAt,
         t.ResolvedAt,
+        t.ReopenedAt,
         s.StatusID,
         s.Name AS StatusName,
         p.PriorityID,
@@ -1038,21 +1051,9 @@ router.get('/:ticketId/confirm-resolved', async (req, res) => {
 
     // ═══ ACTION: REOPEN ═══
     if (action === 'reopen') {
-      // Get Reopened StatusID
-      const reopenedResult = await db.query("SELECT StatusID FROM Status WHERE Name='Reopened' LIMIT 1");
-
-      if (!reopenedResult[0] || reopenedResult[0].length === 0) {
-        return buildAndSendResponse(res, 'error', '⚙️', 'System Error', 'Could not reopen ticket. Contact support.');
+      if (!(await reopenTicket(ticketId))) {
+        return buildAndSendResponse(res, 'info', 'ℹ️', 'Ticket Already Active', `Ticket #${ticketId} is already being worked on.`);
       }
-
-      const reopenedStatusId = reopenedResult[0][0].StatusID;
-
-      // Reopen ticket
-      await db.query(`
-        UPDATE Tickets
-        SET StatusID=?, IsOverdue=0, ResolvedAt=NULL, ReopenToken=NULL, ReopenTokenExp=NULL, UpdatedAt=NOW()
-        WHERE TicketID=?
-      `, [reopenedStatusId, ticketId]);
 
       // Audit log
       await db.query(`
