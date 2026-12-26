@@ -37,6 +37,11 @@ import PortalReports from './pages/client/PortalReports';
 import PortalProfile from './pages/client/PortalProfile';
 import PortalActivity from './pages/client/PortalActivity';
 
+// Help articles, shared by every role
+import HelpArticles from './pages/help/HelpArticles';
+import HelpArticle from './pages/help/HelpArticle';
+import HelpArticleEditor from './pages/help/HelpArticleEditor';
+
 // Admin Pages
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -104,6 +109,10 @@ function App() {
             <Route path="csat" element={<CSATDashboard />} />
             <Route path="messages" element={<Messages />} />
             <Route path="notifications" element={<Notifications />} />
+            <Route path="help" element={<HelpArticles />} />
+            <Route path="help/new" element={<HelpArticleEditor />} />
+            <Route path="help/:id/edit" element={<HelpArticleEditor />} />
+            <Route path="help/:id" element={<HelpArticle />} />
           </Route>
 
           {/* Client Portal - separate simple UI with nested routes */}
@@ -124,6 +133,8 @@ function App() {
             <Route path="profile" element={<PortalProfile />} />
             <Route path="messages" element={<Messages />} />
             <Route path="notifications" element={<ClientNotifications />} />
+            <Route path="help" element={<HelpArticles />} />
+            <Route path="help/:id" element={<HelpArticle />} />
           </Route>
 
           {/* Protected Routes - Main app (Manager + Engineer) */}
@@ -230,6 +241,50 @@ function App() {
               <ProtectedRoute>
                 <Layout>
                   <Messages />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/help"
+            element={
+              <ProtectedRoute requiredRoles={['Engineer', 'Manager']}>
+                <Layout>
+                  <HelpArticles />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/help/new"
+            element={
+              <ProtectedRoute requiredRoles={['Engineer', 'Manager']}>
+                <Layout>
+                  <HelpArticleEditor />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/help/:id"
+            element={
+              <ProtectedRoute requiredRoles={['Engineer', 'Manager']}>
+                <Layout>
+                  <HelpArticle />
+                </Layout>
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/help/:id/edit"
+            element={
+              <ProtectedRoute requiredRoles={['Engineer', 'Manager']}>
+                <Layout>
+                  <HelpArticleEditor />
                 </Layout>
               </ProtectedRoute>
             }

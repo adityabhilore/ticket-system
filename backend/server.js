@@ -17,6 +17,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const productRoutes = require('./routes/productRoutes');
 const messagesRouter = require('./routes/messages');
 const csatRoutes = require('./routes/csatRoutes');
+const articleRoutes = require('./routes/articleRoutes');
 
 // Import middleware
 const { errorHandler } = require('./middleware/errorHandler');
@@ -57,6 +58,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/messages', messagesRouter);
 app.use('/api/csat', csatRoutes);
+app.use('/api/articles', articleRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
