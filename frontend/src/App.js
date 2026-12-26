@@ -47,12 +47,10 @@ import AdminLayout from './pages/admin/AdminLayout';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminCompanies from './pages/admin/AdminCompanies';
 import AdminUsers from './pages/admin/AdminUsers';
-import AdminCreateUser from './pages/admin/AdminCreateUser';
-import AdminCreateCompany from './pages/admin/AdminCreateCompany';
+import AdminUserForm from './pages/admin/AdminUserForm';
+import { AdminCreateCompany, AdminEditCompany } from './pages/admin/AdminCompanyForm';
 import AdminCompanyDetail from './pages/admin/AdminCompanyDetail';
-import AdminEditCompany from './pages/admin/AdminEditCompany';
 import AdminUserDetail from './pages/admin/AdminUserDetail';
-import AdminEditUser from './pages/admin/AdminEditUser';
 import AdminTickets from './pages/admin/AdminTickets';
 import AdminSLA from './pages/admin/AdminSLA';
 import AdminAuditLogs from './pages/admin/AdminAuditLogs';
@@ -108,9 +106,9 @@ function App() {
             <Route path="companies/:id" element={<AdminCompanyDetail />} />
             <Route path="companies/:id/edit" element={<AdminEditCompany />} />
             <Route path="users" element={<AdminUsers />} />
-            <Route path="users/new" element={<AdminCreateUser />} />
+            <Route path="users/new" element={<AdminUserForm />} />
             <Route path="users/:id" element={<AdminUserDetail />} />
-            <Route path="users/:id/edit" element={<AdminEditUser />} />
+            <Route path="users/:id/edit" element={<AdminUserForm />} />
             <Route path="sla" element={<AdminSLA />} />
             <Route path="audit-logs" element={<AdminAuditLogs />} />
             <Route path="reports" element={<AdminReports />} />
