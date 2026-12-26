@@ -7,6 +7,7 @@ import useLoad from '../../hooks/useLoad';
 import Field from '../../components/ui/Field';
 import { notify } from '../../components/ui/Feedback';
 import { BackButton, TicketProblem } from '../../components/ui/TicketPageParts';
+import { EMAIL } from '../../utils/validation';
 
 export const ROLES = [
   { name: 'Client', text: 'Raises tickets for their company' },
@@ -14,8 +15,6 @@ export const ROLES = [
   { name: 'Manager', text: 'Assigns tickets and follows the team' },
   { name: 'Admin', text: 'Manages users, companies and settings' },
 ];
-
-export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Creates a user, or edits the one in the address. */
 export default function AdminUserForm() {

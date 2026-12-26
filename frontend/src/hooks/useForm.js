@@ -3,9 +3,9 @@ import { useRef, useState } from 'react';
 /**
  * State of a form that is checked before it is saved.
  * `getErrors(form)` returns a message per wrong field. `save(form)` may throw;
- * the server's message is then shown as `failure` and nothing typed is lost.
+ * the server's message, or `failText`, is then `failure` and nothing typed is lost.
  */
-export default function useForm({ initial, getErrors, save }) {
+export default function useForm({ initial, getErrors, save, failText = 'Could not save. Please try again.' }) {
   const formRef = useRef(null);
   const isSaving = useRef(false); // `saving` changes too late to stop a fast double click
   const [form, setForm] = useState(initial);
@@ -37,7 +37,8 @@ export default function useForm({ initial, getErrors, save }) {
     try {
       await save(form);
     } catch (err) {
-      setFailure(err?.response?.data?.message || 'Could not save. Please try again.');
+      // authService throws the server's answer itself
+      setFailure(err?.response?.data?.message || (err?.success === false && err.message) || failText);
       isSaving.current = false;
       setSaving(false);
     }
