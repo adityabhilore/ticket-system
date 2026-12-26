@@ -288,16 +288,20 @@ router.put('/sla/:priorityId', async (req, res) => {
     if (!slaHours || slaHours < 1)
       return res.status(400).json({ message: 'SLA hours must be at least 1' });
 
+    const { recordset: [priority] } = await db.query('SELECT Name, SLAHours FROM Priority WHERE PriorityID = ?', [priorityId]);
+    if (!priority) return res.status(404).json({ success: false, message: 'Priority not found' });
+
     await db.query(
       'UPDATE Priority SET SLAHours = ? WHERE PriorityID = ?',
       [slaHours, priorityId]
     );
 
+    // Needs migrations/allow-logs-without-ticket.js. The hours are saved, so a missing log is no failure.
     await db.query(
-      `INSERT INTO AuditLogs (TicketID, UserId, Action, NewValue)
-       VALUES (?, ?, ?, ?)`,
-      [0, userId, 'Updated SLA hours', `PriorityID ${priorityId} → ${slaHours} hours`]
-    );
+      `INSERT INTO AuditLogs (TicketID, UserId, Action, OldValue, NewValue)
+       VALUES (NULL, ?, 'Updated SLA hours', ?, ?)`,
+      [userId, `${priority.Name}: ${priority.SLAHours} hours`, `${priority.Name}: ${slaHours} hours`]
+    ).catch((err) => console.error('Could not log the new SLA hours:', err.message));
 
     res.json({ success: true, message: 'SLA updated successfully' });
   } catch(err) {

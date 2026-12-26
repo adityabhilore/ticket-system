@@ -1,8 +1,8 @@
 import React from 'react';
 
-/** A labelled input, or a select when it has children, with its hint and error message. */
-export default function Field({ label, hint, error, name, children, ...props }) {
-  const Control = children ? 'select' : 'input';
+/** A labelled input, a select when it has children, or a textarea, with its hint and error message. */
+export default function Field({ label, hint, error, name, multiline, children, ...props }) {
+  const Control = children ? 'select' : multiline ? 'textarea' : 'input';
   const id = `field-${name}`;
   return (
     <div>

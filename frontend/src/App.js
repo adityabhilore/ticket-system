@@ -56,6 +56,7 @@ import AdminSLA from './pages/admin/AdminSLA';
 import AdminAuditLogs from './pages/admin/AdminAuditLogs';
 import AdminReports from './pages/admin/AdminReports';
 import AdminProducts from './pages/admin/AdminProducts';
+import AdminProductForm from './pages/admin/AdminProductForm';
 import CSATDashboard from './pages/admin/CSAT';
 
 // Last, so the shared theme wins over the page styles
@@ -113,6 +114,8 @@ function App() {
             <Route path="audit-logs" element={<AdminAuditLogs />} />
             <Route path="reports" element={<AdminReports />} />
             <Route path="products" element={<AdminProducts />} />
+            <Route path="products/new" element={<AdminProductForm />} />
+            <Route path="products/:id/edit" element={<AdminProductForm />} />
             <Route path="csat" element={<CSATDashboard />} />
             <Route path="messages" element={<Messages />} />
             <Route path="notifications" element={<Notifications />} />

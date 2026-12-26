@@ -30,5 +30,11 @@ export const deleteCompany = ({ CompanyID, Name }, users) => {
   });
 };
 
+export const deleteProduct = ({ ProductID, ProductName }) =>
+  askAndDelete(`/products/${ProductID}`, ProductName, {
+    message: 'Clients can no longer choose it for a ticket. This cannot be undone.',
+    confirmLabel: 'Delete product',
+  });
+
 /** The server refuses to delete an Admin, and deleting their company would delete them with it. */
 export const isProtected = (users) => users.some((user) => user.Role === 'Admin');
