@@ -181,6 +181,7 @@ node migrations/add-sla-alerts-and-attachments.js
 node migrations/add-articles.js
 node migrations/add-resolved-at.js
 node migrations/add-reopened-at.js
+node migrations/allow-logs-without-ticket.js
 ```
 
 ### 6. Create the first Admin

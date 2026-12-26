@@ -178,6 +178,7 @@ const getCompanyProducts = async (req, res) => {
       FROM Products p
       INNER JOIN CompanyProducts cp ON p.ProductID = cp.ProductID
       WHERE cp.ClientCompanyID = ? 
+        AND IFNULL(cp.IsDeleted, 0) = 0
         AND IFNULL(p.IsDeleted, 0) = 0
       ORDER BY p.ProductName ASC
     `, [companyId]);
