@@ -86,8 +86,10 @@ const asyncRoute = (handler) => (req, res) =>
 const loadTicket = async (req, res, next) => {
   try {
     const result = await db.query(
-      `SELECT TicketID, Title, CompanyID, AssignedTo
-       FROM Tickets WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0`,
+      `SELECT t.TicketID, t.Title, t.CompanyID, t.AssignedTo, t.CreatedBy, creator.Role AS CreatorRole
+       FROM Tickets t
+       LEFT JOIN Users creator ON creator.UserID = t.CreatedBy
+       WHERE t.TicketID = ? AND IFNULL(t.IsDeleted, 0) = 0`,
       [req.params.ticketId]
     );
     const ticket = result.recordset[0];
@@ -164,10 +166,14 @@ router.post('/', receiveFiles, asyncRoute(async (req, res) => {
 
   for (const { fileName } of saved) await logAction(req, 'Added attachment', fileName);
 
-  if (req.ticket.AssignedTo && req.ticket.AssignedTo !== req.userId) {
-    const what = saved.length === 1 ? 'A file was' : `${saved.length} files were`;
+  // Tell the engineer and the client who raised the ticket, but not whoever added the files
+  const { AssignedTo, CreatedBy, CreatorRole } = req.ticket;
+  const recipients = new Set([AssignedTo, CreatorRole === 'Client' ? CreatedBy : null]);
+  recipients.delete(req.userId);
+  const what = saved.length === 1 ? 'A file was' : `${saved.length} files were`;
+  for (const userId of recipients) {
     await createNotification({
-      userId: req.ticket.AssignedTo,
+      userId,
       ticketId: req.ticket.TicketID,
       type: 'attachment',
       title: 'New Attachment',

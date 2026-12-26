@@ -49,6 +49,19 @@ test('files can be added, listed, downloaded and deleted', async () => {
   assert.equal((await send('GET', 'client', TICKETS.alpha, list[0].AttachmentID)).status, 404);
 });
 
+test('the engineer and the Client who raised the ticket are told about new files, once per upload', async () => {
+  const { client, engineer } = USERS;
+  const cases = { engineer: [client.id], manager: [engineer.id, client.id], client: [engineer.id], taggedClient: [engineer.id, client.id] };
+  for (const [as, expected] of Object.entries(cases)) {
+    await app.query('DELETE FROM Notifications');
+    const res = await uploadFiles(as, TICKETS.alpha, [['a.txt', 'a'], ['b.txt', 'b']]);
+    assert.equal(res.status, 201, res.text);
+    const told = await app.query("SELECT UserID, Message FROM Notifications WHERE Type = 'attachment' ORDER BY UserID");
+    assert.deepEqual(told.map((row) => row.UserID), expected, `added by ${as}`);
+    assert.match(told[0].Message, /^2 files were added/);
+  }
+});
+
 test('only people who can open the ticket can use its files', async () => {
   const added = await uploadFiles('client', TICKETS.alpha, [['a.txt', 'private']]);
   const { id } = added.body.data[0];
