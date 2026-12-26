@@ -107,7 +107,7 @@ Reports count a ticket as on time when it was solved before its deadline. That i
 
 | Part | Built with |
 |---|---|
-| Frontend | React 18, React Router 6, Axios, Recharts, Socket.IO client |
+| Frontend | React 18, React Router 7, Vite, Axios, Recharts, Socket.IO client |
 | Backend | Node.js, Express, Socket.IO, JWT, bcryptjs, Multer, node-cron |
 | Database | MySQL 8 (`mysql2`) |
 | Email | Nodemailer for sending, Gmail API for receiving |
@@ -117,7 +117,7 @@ Reports count a ticket as on time when it was solved before its deadline. That i
 
 You need:
 
-- Node.js 20 or newer
+- Node.js 22.18 or newer
 - MySQL 8
 - Git
 
@@ -302,6 +302,8 @@ cd frontend
 npm run build
 ```
 
+The finished files are in `frontend/build`. To check the frontend code for mistakes, run `npm run lint` in `frontend/`.
+
 ## Project structure
 
 ```
@@ -321,7 +323,7 @@ ticket-system/
 │   └── uploads/           Ticket and chat files (not in Git)
 └── frontend/
     └── src/
-        ├── App.js         Page addresses and who can open them
+        ├── App.jsx        Page addresses and who can open them
         ├── pages/
         │   ├── admin/     Admin pages
         │   ├── manager/   Manager and Engineer pages

@@ -79,7 +79,7 @@ export default function PortalReports() {
       tickets.forEach(t => {
         const created = new Date(t.CreatedAt || t.createdAt);
         const key = created.toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
-        if (dailyData.hasOwnProperty(key)) dailyData[key]++;
+        if (Object.hasOwn(dailyData, key)) dailyData[key]++;
       });
       
       return Object.entries(dailyData).map(([name, count]) => ({name, tickets: count}));

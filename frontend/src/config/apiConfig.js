@@ -3,7 +3,7 @@
  * Centralized API endpoints for the frontend
  */
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 const API_ENDPOINTS = {
   // Authentication
@@ -107,7 +107,7 @@ const RETRY_CONFIG = {
   RETRY_ON_STATUSES: [408, 429, 500, 502, 503, 504],
 };
 
-module.exports = {
+export {
   API_BASE_URL,
   API_ENDPOINTS,
   DEFAULT_HEADERS,
