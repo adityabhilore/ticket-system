@@ -80,7 +80,8 @@ function StaffTicket() {
 
 function App() {
   return (
-    <Router>
+    // Keep address changes immediate, so fast typing in search boxes loses no letters.
+    <Router useTransitions={false}>
       <AuthProvider>
         <Routes>
           {/* Public Routes */}

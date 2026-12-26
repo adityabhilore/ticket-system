@@ -29,6 +29,7 @@ export default function PortalProfile() {
           setCompanyName(resolvedCompany);
         }
       } catch (err) {
+        // The name from the login is shown instead
       }
     };
     fetchMe();

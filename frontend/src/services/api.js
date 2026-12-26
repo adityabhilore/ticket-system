@@ -3,7 +3,7 @@ import axios from 'axios';
 // Production: https://ticket-system-api-5pr4.onrender.com/api
 // Local: http://localhost:5000/api
 // Reads REACT_APP_API_URL from .env; falls back to local backend.
-export const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+export const API_URL = import.meta.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 
 // Create axios instance
 const api = axios.create({

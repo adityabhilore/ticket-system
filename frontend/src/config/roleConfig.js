@@ -104,7 +104,7 @@ const getRoleNavigation = (role) => {
   return ROLE_CONFIG[role]?.navigation || [];
 };
 
-module.exports = {
+export {
   ROLE_CONFIG,
   hasPermission,
   getRoleDisplayName,
