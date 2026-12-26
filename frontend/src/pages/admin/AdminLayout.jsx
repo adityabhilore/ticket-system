@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import useUnreadCount from '../../hooks/useUnreadCount';
+import useUnreadCount, { useUnreadNotifications } from '../../hooks/useUnreadCount';
 import '../../styles/admin.css';
 
 const Icons = {
@@ -22,6 +22,7 @@ export default function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const unreadCount = useUnreadCount();
+  const unreadNotifications = useUnreadNotifications();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = () => {
@@ -96,7 +97,14 @@ export default function AdminLayout() {
             )}
           </NavLink>
           <NavLink to="/admin/notifications" className={({isActive})=>isActive ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>
-            {Icons.notifications}<span>Notifications</span>
+            {Icons.notifications}<span style={{flex:1}}>Notifications</span>
+            {unreadNotifications > 0 && (
+              <span style={{background:'#EF4444',color:'#fff',fontSize:'10px',
+                fontWeight:'700',padding:'1px 6px',borderRadius:'999px',
+                minWidth:'18px',textAlign:'center'}}>
+                {unreadNotifications > 99 ? '99+' : unreadNotifications}
+              </span>
+            )}
           </NavLink>
           <NavLink to="/admin/sla" className={({isActive})=>isActive ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>
             {Icons.sla}<span>SLA Settings</span>

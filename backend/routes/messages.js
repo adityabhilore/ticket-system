@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
 const { verifyToken } = require('../middleware/authMiddleware');
+const { emitToUser } = require('../services/realtime');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -112,6 +113,19 @@ const canMessageRole = (senderRole, targetRole) => {
 
 const getRows = (result) => result?.recordset || result?.[0] || [];
 
+const markConversationRead = async (conversationId, userId) => {
+  const result = await db.query(
+    `UPDATE Messages
+     SET IsRead = TRUE
+     WHERE ConversationID = ? AND SenderID != ? AND IsRead = FALSE`,
+    [conversationId, userId]
+  );
+  // Only when something changed: the browser loads the chat again on updates.
+  if (result[0].affectedRows > 0) {
+    emitToUser(userId, 'messages:read', { conversationId: Number(conversationId) });
+  }
+};
+
 const getConversationForUser = async (conversationId, userId) => {
   const result = await db.query(
     `SELECT
@@ -213,10 +227,10 @@ router.get('/conversations', verifyToken, async (req, res) => {
         -- Last message preview
         (SELECT MessageText FROM Messages
          WHERE ConversationID = c.ConversationID
-         ORDER BY CreatedAt DESC LIMIT 1) AS LastMessage,
+         ORDER BY CreatedAt DESC, MessageID DESC LIMIT 1) AS LastMessage,
         (SELECT SenderID FROM Messages
          WHERE ConversationID = c.ConversationID
-         ORDER BY CreatedAt DESC LIMIT 1) AS LastSenderID,
+         ORDER BY CreatedAt DESC, MessageID DESC LIMIT 1) AS LastSenderID,
         -- Unread count for THIS user
         (SELECT COUNT(*) FROM Messages
          WHERE ConversationID = c.ConversationID
@@ -387,17 +401,11 @@ router.get('/:conversationId', verifyToken, async (req, res) => {
       FROM Messages m
       JOIN Users u ON m.SenderID = u.UserID
       WHERE m.ConversationID = ?
-      ORDER BY m.CreatedAt ASC
+      ORDER BY m.CreatedAt ASC, m.MessageID ASC
     `, [conversationId]);
 
     // Mark all unread messages as read
-    await db.query(`
-      UPDATE Messages
-      SET IsRead = TRUE
-      WHERE ConversationID = ?
-        AND SenderID != ?
-        AND IsRead = FALSE
-    `, [conversationId, userId]);
+    await markConversationRead(conversationId, userId);
 
     res.json({ success: true, data: messages[0] || [] });
   } catch (err) {
@@ -478,6 +486,10 @@ router.post('/:conversationId', verifyToken, async (req, res) => {
       [conversationId]
     );
 
+    for (const participantId of [conv.User1ID, conv.User2ID]) {
+      emitToUser(participantId, 'messages:new', { conversationId: Number(conversationId) });
+    }
+
     res.json({ success: true, messageId: result[0]?.insertId });
   } catch (err) {
     console.error('Send message error:', err);
@@ -508,13 +520,7 @@ router.put('/:conversationId/read', verifyToken, async (req, res) => {
       return res.status(403).json({ message: 'Access denied for this conversation' });
     }
 
-    await db.query(`
-      UPDATE Messages
-      SET IsRead = TRUE
-      WHERE ConversationID = ?
-        AND SenderID != ?
-        AND IsRead = FALSE
-    `, [conversationId, userId]);
+    await markConversationRead(conversationId, userId);
 
     res.json({ success: true });
   } catch (err) {

@@ -1,24 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import api from '../services/api';
+import useLiveData from './useLiveData';
 
+const MESSAGE_EVENTS = ['messages:new', 'messages:read'];
+const NOTIFICATION_EVENTS = ['notifications:changed'];
+
+/** Unread chat messages, kept up to date. */
 export default function useUnreadCount() {
   const [count, setCount] = useState(0);
+  useLiveData(async () => {
+    const res = await api.get('/messages/unread-count');
+    setCount(res.data.count || 0);
+  }, MESSAGE_EVENTS);
+  return count;
+}
 
-  useEffect(() => {
-    const fetch = async () => {
-      try {
-        const res = await api.get('/messages/unread-count');
-        setCount(res.data.count || 0);
-      } catch (e) {
-        // Silently fail - unread count is optional
-      }
-    };
-
-    fetch();
-    const interval = setInterval(fetch, 10000); // Check every 10 seconds
-
-    return () => clearInterval(interval);
-  }, []);
-
+/** Unread notifications, kept up to date. */
+export function useUnreadNotifications() {
+  const [count, setCount] = useState(0);
+  useLiveData(async () => {
+    const res = await api.get('/auth/notifications/unread');
+    setCount(res.data.unreadCount || 0);
+  }, NOTIFICATION_EVENTS);
   return count;
 }

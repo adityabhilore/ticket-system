@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
-import useUnreadCount from '../../hooks/useUnreadCount';
+import useUnreadCount, { useUnreadNotifications } from '../../hooks/useUnreadCount';
 import '../../styles/portal.css';
 import '../../styles/admin.css';
 
@@ -21,6 +21,7 @@ export default function PortalLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const unreadCount = useUnreadCount();
+  const unreadNotifications = useUnreadNotifications();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = () => {
@@ -90,7 +91,14 @@ export default function PortalLayout() {
             )}
           </NavLink>
           <NavLink to="/client/notifications" className={({ isActive }) => isActive ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>
-            {Icons.notifications}<span>Notifications</span>
+            {Icons.notifications}<span style={{flex:1}}>Notifications</span>
+            {unreadNotifications > 0 && (
+              <span style={{background:'#EF4444',color:'#fff',fontSize:'10px',
+                fontWeight:'700',padding:'1px 6px',borderRadius:'999px',
+                minWidth:'18px',textAlign:'center'}}>
+                {unreadNotifications > 99 ? '99+' : unreadNotifications}
+              </span>
+            )}
           </NavLink>
           <NavLink to="/client/profile" className={({ isActive }) => isActive ? 'admin-nav-item active' : 'admin-nav-item'} onClick={() => setMobileOpen(false)}>
             {Icons.profile}<span>My Profile</span>

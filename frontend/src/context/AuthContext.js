@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect } from 'react';
 import authService from '../services/authService';
+import { connectRealtime, disconnectRealtime } from '../services/realtime';
 
 export const AuthContext = createContext();
 
@@ -20,6 +21,13 @@ export const AuthProvider = ({ children }) => {
 
     setLoading(false);
   }, []);
+
+  // Live updates run while someone is logged in
+  useEffect(() => {
+    if (!token) return undefined;
+    connectRealtime();
+    return disconnectRealtime;
+  }, [token]);
 
   const login = async (email, password) => {
     try {

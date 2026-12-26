@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../config/database');
 const { verifyToken } = require('../middleware/authMiddleware');
+const { createNotification } = require('../services/inAppNotificationService');
 const {
   addAttachment,
   getTicketAttachments,
@@ -165,11 +166,13 @@ router.post('/', receiveFiles, asyncRoute(async (req, res) => {
 
   if (req.ticket.AssignedTo && req.ticket.AssignedTo !== req.userId) {
     const what = saved.length === 1 ? 'A file was' : `${saved.length} files were`;
-    await db.query(
-      `INSERT INTO Notifications (UserID, TicketID, Type, Title, Message, IsRead, CreatedAt)
-       VALUES (?, ?, 'attachment', 'New Attachment', ?, 0, NOW())`,
-      [req.ticket.AssignedTo, req.ticket.TicketID, `${what} added to ticket: ${req.ticket.Title}`]
-    );
+    await createNotification({
+      userId: req.ticket.AssignedTo,
+      ticketId: req.ticket.TicketID,
+      type: 'attachment',
+      title: 'New Attachment',
+      message: `${what} added to ticket: ${req.ticket.Title}`,
+    });
   }
 
   return res.status(201).json({ success: true, data: saved });

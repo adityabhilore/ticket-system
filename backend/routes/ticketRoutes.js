@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/database');
 const { verifyToken, authorize } = require('../middleware/authMiddleware');
 const { getNextEngineer } = require('../services/roundRobinService');
+const { createNotification } = require('../services/inAppNotificationService');
 
 // ============================================================================
 // ROUTE 0: GET /api/tickets/activity
@@ -287,17 +288,13 @@ router.post('/:ticketId/comment', verifyToken, async (req, res) => {
 
       const recipientIds = Array.from(recipientSet).filter(Boolean);
       for (const recipientId of recipientIds) {
-        await db.query(
-          `INSERT INTO Notifications (UserID, TicketID, Type, Title, Message, IsRead, CreatedAt)
-           VALUES (?, ?, ?, ?, ?, 0, NOW())`,
-          [
-            recipientId,
-            ticketId,
-            'commented',
-            internal ? 'New Internal Note' : 'New Comment',
-            `${commenterName} ${internal ? 'added an internal note' : 'commented'} on ticket: ${ticketInfo.Title}`,
-          ]
-        );
+        await createNotification({
+          userId: recipientId,
+          ticketId,
+          type: 'commented',
+          title: internal ? 'New Internal Note' : 'New Comment',
+          message: `${commenterName} ${internal ? 'added an internal note' : 'commented'} on ticket: ${ticketInfo.Title}`,
+        });
       }
     }
 
@@ -707,31 +704,23 @@ router.post('/', verifyToken, async (req, res) => {
 
     const recipientIds = Array.from(recipientSet).filter(Boolean);
     for (const recipientId of recipientIds) {
-      await db.query(
-        `INSERT INTO Notifications (UserID, TicketID, Type, Title, Message, IsRead, CreatedAt)
-         VALUES (?, ?, ?, ?, ?, 0, NOW())`,
-        [
-          recipientId,
-          ticketId,
-          'created',
-          'New Ticket Created',
-          `${creatorName} (${creatorRole}) created a new ticket: ${title.trim()}`,
-        ]
-      );
+      await createNotification({
+        userId: recipientId,
+        ticketId,
+        type: 'created',
+        title: 'New Ticket Created',
+        message: `${creatorName} (${creatorRole}) created a new ticket: ${title.trim()}`,
+      });
     }
 
     if (assignedEngineerId && assignedEngineerName) {
-      await db.query(
-        `INSERT INTO Notifications (UserID, TicketID, Type, Title, Message, IsRead, CreatedAt)
-         VALUES (?, ?, ?, ?, ?, 0, NOW())`,
-        [
-          assignedEngineerId,
-          ticketId,
-          'assigned',
-          'Ticket Assigned',
-          `New ticket assigned: ${title.trim()}`,
-        ]
-      );
+      await createNotification({
+        userId: assignedEngineerId,
+        ticketId,
+        type: 'assigned',
+        title: 'Ticket Assigned',
+        message: `New ticket assigned: ${title.trim()}`,
+      });
     }
 
     // TRIGGER EMAIL NOTIFICATIONS (non-blocking)

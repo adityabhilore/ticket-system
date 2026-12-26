@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import useLiveData from '../../hooks/useLiveData';
+import { mergeNotifications } from '../../utils/mergeNotifications';
 import '../../styles/notifications.css';
 
 export default function ClientNotifications() {
@@ -60,7 +62,7 @@ export default function ClientNotifications() {
         typeof res.data?.hasMore === 'boolean' || typeof res.data?.total === 'number';
 
       if (hasServerPagination) {
-        setNotifications((prev) => (append ? [...prev, ...allItems] : allItems));
+        setNotifications((prev) => (append ? mergeNotifications(prev, allItems) : allItems));
         setHasMore(Boolean(res.data?.hasMore));
         setTotalCount(Number(res.data?.total || allItems.length));
       } else {
@@ -79,6 +81,12 @@ export default function ClientNotifications() {
       setLoadingMore(false);
     }
   };
+
+  // New or changed notifications go on top; older pages already loaded stay.
+  useLiveData(async () => {
+    const res = await api.get('/auth/notifications', { params: { page: 1, limit: PAGE_SIZE } });
+    setNotifications((prev) => mergeNotifications(res.data?.data || [], prev));
+  }, ['notifications:changed'], false);
 
   const handleLoadMore = () => {
     if (!hasMore || loadingMore) return;

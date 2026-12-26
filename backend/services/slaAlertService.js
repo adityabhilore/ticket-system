@@ -1,5 +1,6 @@
 const { query } = require('../config/database');
 const { sendEmail } = require('./emailService');
+const { createNotification } = require('./inAppNotificationService');
 
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 
@@ -137,17 +138,13 @@ const sendSlaAlerts = async () => {
         alert.audit,
       ]);
       for (const user of getRecipients(ticket, level, staff)) {
-        await query(
-          `INSERT INTO Notifications (UserID, TicketID, Type, Title, Message, IsRead, CreatedAt)
-           VALUES (?, ?, ?, ?, ?, 0, NOW())`,
-          [
-            user.UserID,
-            ticket.TicketID,
-            alert.type,
-            alert.title,
-            alert.message + (user.Role === 'Admin' ? alert.adminHint : ''),
-          ]
-        );
+        await createNotification({
+          userId: user.UserID,
+          ticketId: ticket.TicketID,
+          type: alert.type,
+          title: alert.title,
+          message: alert.message + (user.Role === 'Admin' ? alert.adminHint : ''),
+        });
         emails.push({ ticket, alert, user });
       }
     } catch (err) {

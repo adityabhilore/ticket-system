@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
+const { emitToUser } = require('../services/realtime');
 
 const {
   login,
@@ -188,6 +189,7 @@ router.put('/notifications/:notificationId/read', verifyToken, async (req, res) 
     if (affectedRows === 0) {
       return res.status(404).json({ message: 'Notification not found' });
     }
+    emitToUser(userId, 'notifications:changed');
 
     res.json({ success: true });
   } catch(err) {
