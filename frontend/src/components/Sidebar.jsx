@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import api from '../services/api';
-import useUnreadCount from '../hooks/useUnreadCount';
+import useUnreadCount, { useUnreadNotifications } from '../hooks/useUnreadCount';
 import './Sidebar.css';
 
 // SVG Icons as inline components
@@ -56,25 +55,12 @@ const Icons = {
 export default function Sidebar({ user, onLogout, mobileOpen = false, setMobileOpen }) {
   const navigate = useNavigate();
   const role = user?.role || '';
-  const [unreadCount, setUnreadCount] = useState(0);
+  const unreadCount = useUnreadNotifications();
   const unreadMessagesCount = useUnreadCount();
 
   const closeMobileMenu = () => {
     if (setMobileOpen) {
       setMobileOpen(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchUnreadCount();
-  }, []);
-
-  const fetchUnreadCount = async () => {
-    try {
-      const res = await api.get('/auth/notifications/unread');
-      setUnreadCount(res.data.unreadCount || 0);
-    } catch(err) {
-      console.error('Failed to fetch unread count:', err);
     }
   };
 

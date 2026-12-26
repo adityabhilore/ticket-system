@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
+const { createNotification } = require('../services/inAppNotificationService');
 
 const {
   getSystemStats,
@@ -205,20 +206,13 @@ router.put('/tickets/:ticketId/reassign', async (req, res) => {
     console.log('✅ AuditLog created');
 
     // Create notification for the engineer
-    console.log('Creating notification for engineer:', engineerId);
-    const notifResult = await db.query(
-      `INSERT INTO Notifications (UserID, TicketID, Type, Title, Message, IsRead, CreatedAt)
-       VALUES (?, ?, ?, ?, ?, ?, NOW())`,
-      [
-        engineerId,
-        ticketId,
-        'reassigned',
-        'Ticket Reassigned',
-        `You have been assigned to ticket: ${ticket.Title}`,
-        0
-      ]
-    );
-    console.log('Notification created successfully:', notifResult);
+    await createNotification({
+      userId: engineerId,
+      ticketId,
+      type: 'reassigned',
+      title: 'Ticket Reassigned',
+      message: `You have been assigned to ticket: ${ticket.Title}`,
+    });
 
     res.json({ success: true, message: `Reassigned to ${engineer.Name}` });
   } catch(err) {

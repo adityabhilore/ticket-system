@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../hooks/useAuth';
+import useLiveData from '../../hooks/useLiveData';
 import ChatAttachment from '../../components/ChatAttachment';
 import '../../styles/messages.css';
 
@@ -228,46 +229,37 @@ export default function Messages() {
   };
 
   // Fetch messages in conversation
+  const selectedId = selectedConv?.ConversationID;
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
+
   const fetchMessages = async (convId) => {
-    setLoading(true);
     try {
       const res = await api.get(`/messages/${convId}`);
-      setMessages(res.data.data || []);
+      // Another chat may have been opened while this one was loading.
+      if (selectedIdRef.current === convId) setMessages(res.data.data || []);
     } catch (err) {
       console.error('Error fetching messages:', err);
     } finally {
-      setLoading(false);
+      if (selectedIdRef.current === convId) setLoading(false);
     }
   };
 
-  // Initial load
-  useEffect(() => {
-    fetchConversations();
-  }, []);
+  useLiveData(fetchConversations, ['messages:new', 'messages:read']);
 
-  // Poll conversations every 5 seconds
-  useEffect(() => {
-    const interval = setInterval(fetchConversations, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Poll messages every 3 seconds when conversation is selected
-  useEffect(() => {
-    if (!selectedConv) return;
-
-    const interval = setInterval(() => {
-      fetchMessages(selectedConv.ConversationID);
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, [selectedConv]);
+  // Without a payload (after reconnecting), load the open chat to catch up.
+  useLiveData(async (event) => {
+    if (!selectedId || (event && event.conversationId !== selectedId)) return;
+    await fetchMessages(selectedId);
+  }, ['messages:new'], false);
 
   // Load messages when conversation changes
   useEffect(() => {
-    if (selectedConv) {
-      fetchMessages(selectedConv.ConversationID);
-    }
-  }, [selectedConv]);
+    if (!selectedId) return;
+    setMessages([]);
+    setLoading(true);
+    fetchMessages(selectedId);
+  }, [selectedId]);
 
   // Send message
   const handleSendMessage = async (e) => {

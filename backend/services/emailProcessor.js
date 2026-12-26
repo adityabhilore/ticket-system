@@ -1,4 +1,5 @@
 const db           = require('../config/database');
+const { createNotification } = require('./inAppNotificationService');
 const gmailService = require('./gmailService');
 const { getNextEngineer } = require('./roundRobinService');
 const {
@@ -268,30 +269,24 @@ const handleReplyEmail = async (email, inboundEmailId, gmailThreadId) => {
     ]);
 
     // Add to Notifications table - for ENGINEER
-    await db.query(`
-      INSERT INTO Notifications
-        (UserID, Title, Message, Type, TicketID, InboundEmailID, CreatedAt)
-      VALUES (?, ?, ?, 'email', ?, ?, NOW())
-    `, [
-      ticket.AssignedTo,
-      `Ticket #${ticket.TicketID} Reopened via Email`,
-      `${client.Name} replied to email — issue not resolved. Ticket reopened.`,
-      ticket.TicketID,
+    await createNotification({
+      userId: ticket.AssignedTo,
+      ticketId: ticket.TicketID,
+      type: 'email',
+      title: `Ticket #${ticket.TicketID} Reopened via Email`,
+      message: `${client.Name} replied to email — issue not resolved. Ticket reopened.`,
       inboundEmailId,
-    ]);
+    });
 
     // Add to Notifications table - for CLIENT (so it appears in their Mail tab)
-    await db.query(`
-      INSERT INTO Notifications
-        (UserID, Title, Message, Type, TicketID, InboundEmailID, CreatedAt)
-      VALUES (?, ?, ?, 'email', ?, ?, NOW())
-    `, [
-      ticket.CreatedBy,
-      `Ticket #${ticket.TicketID} Status: Reopened`,
-      `Your ticket has been reopened and will be reviewed by our team.`,
-      ticket.TicketID,
+    await createNotification({
+      userId: ticket.CreatedBy,
+      ticketId: ticket.TicketID,
+      type: 'email',
+      title: `Ticket #${ticket.TicketID} Status: Reopened`,
+      message: `Your ticket has been reopened and will be reviewed by our team.`,
       inboundEmailId,
-    ]);
+    });
 
     // Update InboundEmails record
     await db.query(`
@@ -421,17 +416,14 @@ const handleNewEmail = async (email, inboundEmailId) => {
 
     // Add notification for engineer
     if (nextEngineer?.UserID) {
-      await db.query(`
-        INSERT INTO Notifications
-          (UserID, Title, Message, Type, TicketID, InboundEmailID, CreatedAt)
-        VALUES (?, ?, ?, 'email', ?, ?, NOW())
-      `, [
-        nextEngineer.UserID,
-        `New Ticket #${ticketId} via Email`,
-        `${user.Name} raised a ticket via email: "${ticketTitle}"`,
+      await createNotification({
+        userId: nextEngineer.UserID,
         ticketId,
+        type: 'email',
+        title: `New Ticket #${ticketId} via Email`,
+        message: `${user.Name} raised a ticket via email: "${ticketTitle}"`,
         inboundEmailId,
-      ]);
+      });
     }
 
     // Update InboundEmails

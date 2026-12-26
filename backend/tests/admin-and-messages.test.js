@@ -116,6 +116,18 @@ test('chat messages are only for the people in the conversation', async () => {
   assert.equal((await read('client')).status, 403);
 });
 
+test('messages sent in the same second keep their order', async () => {
+  const conversationId = await startConversation('admin', USERS.engineer);
+  const texts = ['one', 'two', 'three', 'four'];
+  for (const messageText of texts) await sendMessage('admin', conversationId, { messageText });
+  await app.query("UPDATE Messages SET CreatedAt = '2026-01-01 10:00:00' WHERE ConversationID = ?", [conversationId]);
+
+  const get = async (url) => (await app.request('GET', url, { token: app.tokens.engineer })).body.data;
+  const list = await get('/api/messages/conversations');
+  assert.equal(list.find((chat) => chat.ConversationID === conversationId).LastMessage, 'four');
+  assert.deepEqual((await get(`/api/messages/${conversationId}`)).map((msg) => msg.MessageText), texts);
+});
+
 test('chat files are only for the people in the conversation', async () => {
   const form = new FormData();
   form.append('file', new Blob(['file content'], { type: 'text/plain' }), 'note.txt');

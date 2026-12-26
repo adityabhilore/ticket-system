@@ -25,6 +25,7 @@ const { errorHandler } = require('./middleware/errorHandler');
 const { startSLAMonitoring } = require('./jobs/slaMonitor');
 const { processInboundEmails } = require('./services/emailProcessor');
 const { isGmailAvailable } = require('./services/gmailService');
+const { startRealtime, stopRealtime } = require('./services/realtime');
 
 // Initialize Express app
 const app = express();
@@ -85,6 +86,7 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`✓ Environment: ${process.env.NODE_ENV}`);
   console.log(`✓ Database: ${process.env.DB_DATABASE}`);
 });
+startRealtime(server);
 
 // Handle port already in use
 server.on('error', (err) => {
@@ -94,6 +96,7 @@ server.on('error', (err) => {
     const newServer = app.listen(newPort, '0.0.0.0', () => {
       console.log(`✓ Server running on port ${newPort} instead`);
     });
+    startRealtime(newServer);
     newServer.on('error', () => {
       console.error(`Port ${newPort} also in use. Please restart manually.`);
       process.exit(1);
@@ -107,6 +110,7 @@ server.on('error', (err) => {
 // Graceful shutdown
 process.on('SIGINT', () => {
   console.log('\n⛔ Shutting down gracefully...');
+  stopRealtime();
   server.close(() => {
     console.log('Server closed');
     process.exit(0);
