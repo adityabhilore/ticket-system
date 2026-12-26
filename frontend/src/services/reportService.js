@@ -110,4 +110,14 @@ const reportService = {
   },
 };
 
+/** The report as a file (Blob). format: xlsx or pdf; days: only tickets raised since then. */
+export const exportReport = async (format, days) => {
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  const response = await api.get('/reports/export', {
+    params: { format, days, timeZone },
+    responseType: 'blob',
+  });
+  return response.data;
+};
+
 export default reportService;

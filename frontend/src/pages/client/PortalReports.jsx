@@ -3,6 +3,7 @@ import api from '../../services/api';
 import { STATUS_COLORS, PRIORITY_COLORS } from '../../constants/statusConfig';
 import { isFinished, isOverdue, formatDuration } from '../../utils/sla';
 import StatStrip from '../../components/ui/StatStrip';
+import ExportButtons from '../../components/ui/ExportButtons';
 import { StatusBadge, PriorityLabel } from '../../components/ui/TicketLabels';
 import { LineChart, Line, BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -160,6 +161,7 @@ export default function PortalReports() {
           <h1 className="page-title">Reports</h1>
           <p className="page-welcome">Tickets raised in the period you choose</p>
         </div>
+        <ExportButtons days={range} />
       </div>
 
       <div className="page-content-wrapper">

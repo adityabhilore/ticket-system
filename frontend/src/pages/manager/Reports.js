@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import reportService from '../../services/reportService';
 import { showError } from '../../utils/helpers';
 import StatStrip from '../../components/ui/StatStrip';
+import ExportButtons from '../../components/ui/ExportButtons';
 import { StatusBadge, PriorityLabel } from '../../components/ui/TicketLabels';
 import '../../styles/main.css';
 
@@ -53,6 +54,7 @@ const Reports = () => {
           <h1 className="page-title">Reports</h1>
           <p className="page-welcome">Tickets across all companies and engineers</p>
         </div>
+        <ExportButtons />
       </div>
 
       <div className="page-content-wrapper">

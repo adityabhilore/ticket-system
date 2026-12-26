@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 const {
+  exportReport,
   getDashboard,
   getSLAReport,
   getPerformanceReport,
@@ -17,6 +18,16 @@ const { verifyToken, authorize, companyFilter } = require('../middleware/authMid
 
 // All report routes require authentication
 router.use(verifyToken, companyFilter);
+
+/**
+ * GET /api/reports/export?format=xlsx|pdf
+ * Download the report. Clients get their own company, Admins and Managers all of them.
+ */
+router.get(
+  '/export',
+  authorize(['Client', 'Manager', 'Admin']),
+  exportReport
+);
 
 /**
  * GET /api/reports/dashboard
