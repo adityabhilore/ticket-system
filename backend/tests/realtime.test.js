@@ -40,6 +40,41 @@ test('a connection needs a valid token', async () => {
   }
 });
 
+test('a deleted user loses access at once and is not offered for chats', async () => {
+  const { taggedClient: user } = USERS;
+  const token = app.tokens.taggedClient;
+  const status = async (url) => (await app.request('GET', url, { token })).status;
+  const setUser = (sql) => app.query(`UPDATE Users SET ${sql} WHERE UserID = ?`, [user.id]);
+  const chatUsers = async () =>
+    (await app.request('GET', '/api/messages/users', { token: app.tokens.admin })).body.data.map((row) => row.UserID);
+
+  // A changed role, company or inactive company also needs a new login
+  assert.equal(await status('/api/tickets'), 200);
+  await setUser("Role = 'Manager'");
+  assert.equal(await status('/api/tickets'), 401);
+  await setUser("Role = 'Client'");
+  await app.query("UPDATE Companies SET Status = 'Inactive' WHERE CompanyID = ?", [user.companyId]);
+  assert.equal(await status('/api/tickets'), 401);
+  await app.query("UPDATE Companies SET Status = 'Active' WHERE CompanyID = ?", [user.companyId]);
+  assert.equal(await status('/api/tickets'), 200);
+
+  await listen('taggedClient');
+  const socket = sockets[sockets.length - 1];
+  const closed = new Promise((resolve) => socket.once('disconnect', resolve));
+  assert.ok((await chatUsers()).includes(user.id));
+
+  const deleted = await app.request('DELETE', `/api/admin/users/${user.id}`, { token: app.tokens.admin });
+  assert.equal(deleted.status, 200, deleted.text);
+  await closed;
+  for (const url of ['/api/tickets', '/api/auth/me', '/api/messages/users']) assert.equal(await status(url), 401, url);
+  await assert.rejects(listen('taggedClient'), /Unauthorized/);
+  assert.ok(!(await chatUsers()).includes(user.id));
+  const chat = await app.request('POST', '/api/messages/conversations', {
+    token: app.tokens.admin, body: { otherUserId: user.id },
+  });
+  assert.equal(chat.status, 404);
+});
+
 test('chat events reach only the people in the conversation', async () => {
   const [admin, manager, client] = await Promise.all(['admin', 'manager', 'client'].map(listen));
   const send = (method, as, url, body) => app.request(method, url, { token: app.tokens[as], body });

@@ -1,5 +1,5 @@
 const { Server } = require('socket.io');
-const { verifyTokenUtil } = require('../utils/auth');
+const { getSessionUser } = require('./sessionService');
 
 /**
  * Live updates. Events only say that something changed; the browser then loads
@@ -18,11 +18,15 @@ const roomOf = (userId) => `user:${userId}`;
 const startRealtime = (httpServer) => {
   io = new Server(httpServer, { cors: { origin: '*' } });
 
-  io.use((socket, next) => {
-    const user = verifyTokenUtil(socket.handshake.auth?.token);
-    if (!user) return next(new Error('Unauthorized'));
-    socket.data.user = user;
-    return next();
+  io.use(async (socket, next) => {
+    try {
+      const user = await getSessionUser(socket.handshake.auth?.token);
+      if (!user) return next(new Error('Unauthorized'));
+      socket.data.user = user;
+      return next();
+    } catch (err) {
+      return next(new Error('Server error'));
+    }
   });
 
   io.on('connection', (socket) => {
@@ -43,7 +47,10 @@ const emitToUser = (userId, event, payload = {}) => {
   io?.to(roomOf(userId)).emit(event, payload);
 };
 
+/** Close the live connections of a user who may no longer log in. */
+const disconnectUser = (userId) => io?.in(roomOf(userId)).disconnectSockets(true);
+
 /** Open connections would otherwise keep the server from shutting down. */
 const stopRealtime = () => io?.disconnectSockets(true);
 
-module.exports = { startRealtime, stopRealtime, emitToUser };
+module.exports = { startRealtime, stopRealtime, emitToUser, disconnectUser };
