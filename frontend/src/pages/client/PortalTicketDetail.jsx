@@ -6,6 +6,7 @@ import { FRIENDLY_STATUS } from '../../constants/statusConfig';
 import { getSla } from '../../utils/sla';
 import { PriorityLabel, SlaMeter, StatusTracker } from '../../components/ui/TicketLabels';
 import CSATRating from '../../components/CSATRating';
+import TicketAttachments from '../../components/TicketAttachments';
 
 export default function PortalTicketDetail() {
   const { id } = useParams();
@@ -146,6 +147,11 @@ export default function PortalTicketDetail() {
               {ticket?.Description || 'No description provided.'}
             </div>
           </div>
+
+          <TicketAttachments
+            ticketId={id}
+            canAdd={ticket?.StatusName !== 'Closed'}
+          />
 
           {/* Comments */}
           <div style={{background:'#fff',border:'1px solid #E2E8F0',

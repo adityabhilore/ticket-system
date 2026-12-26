@@ -6,6 +6,7 @@ import { notify } from '../../components/ui/Feedback';
 import { getSla } from '../../utils/sla';
 import { PriorityLabel, SlaMeter, StatusTracker } from '../../components/ui/TicketLabels';
 import CSATRating from '../../components/CSATRating';
+import TicketAttachments from '../../components/TicketAttachments';
 import { checkCanRate } from '../../services/csatService';
 
 const timeAgo = (date) => {
@@ -373,6 +374,12 @@ export default function TicketDetail() {
               {ticket?.Description || 'No description provided.'}
             </div>
           </div>
+
+          <TicketAttachments
+            ticketId={id}
+            canAdd={ticket?.StatusName !== 'Closed'}
+            note="The client can see these files."
+          />
 
           {/* CSAT Rating Component - Show if user can rate and hasn't rated yet */}
           {canRate && !alreadyRated && (

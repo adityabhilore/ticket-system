@@ -17,7 +17,8 @@ router.get('/activity', verifyToken, async (req, res) => {
     const params = [];
 
     if (role === 'Client') {
-      whereClause = 'WHERE t.CompanyID = ?';
+      // SLA alerts are for staff
+      whereClause = "WHERE t.CompanyID = ? AND al.Action NOT LIKE 'SLA %'";
       params.push(companyId);
     } else if (role === 'Engineer') {
       whereClause = 'WHERE (t.AssignedTo = ? OR t.CreatedBy = ?)';
@@ -167,6 +168,7 @@ router.get('/:ticketId', verifyToken, async (req, res) => {
       FROM AuditLogs al
       LEFT JOIN Users u ON al.UserId = u.UserID
       WHERE al.TicketID = ?
+        ${role === 'Client' ? "AND al.Action NOT LIKE 'SLA %'" : ''}
       ORDER BY al.CreatedAt DESC
     `, [ticketId]);
 

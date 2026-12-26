@@ -4,6 +4,8 @@ import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 import useResponseTimes from '../../hooks/useResponseTimes';
 import { PRIORITY_COLORS } from '../../constants/statusConfig';
+import FilePicker from '../../components/ui/FilePicker';
+import { uploadAttachments } from '../../services/attachmentService';
 
 const PRIORITIES = [
   {
@@ -67,6 +69,8 @@ export default function PortalNewTicket() {
   const [success, setSuccess] = useState(null);
   const responseTimes = useResponseTimes();
   const [products, setProducts] = useState([]);
+  const [files, setFiles] = useState([]);
+  const [filesFailed, setFilesFailed] = useState(false);
 
   // Load from localStorage on mount and fetch products when user is available
   useEffect(() => {
@@ -146,6 +150,14 @@ export default function PortalNewTicket() {
         productId: form.productId ? parseInt(form.productId) : null,
       });
       const id = res.data.ticketId || res.data.data?.ticketId || res.data.data?.TicketId;
+      // The ticket exists now, so a failed upload must not look like a failed ticket.
+      if (files.length > 0) {
+        try {
+          await uploadAttachments(id, files);
+        } catch (uploadErr) {
+          setFilesFailed(true);
+        }
+      }
       setSuccess(id);
       localStorage.removeItem('newTicketDraft');
     } catch(err) {
@@ -192,6 +204,12 @@ export default function PortalNewTicket() {
             ? `We aim to resolve it within ${responseTimes[selected.name]}.`
             : 'We will email you when there is an update.'}
         </div>
+        {filesFailed && (
+          <div role="alert" style={{background:'#FEF3C7',border:'1px solid #FCD34D',color:'#92400E',
+            borderRadius:'8px',padding:'10px 12px',fontSize:'13px',marginBottom:'20px'}}>
+            Your files could not be uploaded. Open the ticket to add them again.
+          </div>
+        )}
         <div style={{display:'flex',gap:'10px',justifyContent:'center'}}>
           <button onClick={()=>navigate('/client/tickets')}
             style={{padding:'10px 20px',background:'#4F46E5',color:'#fff',
@@ -200,7 +218,7 @@ export default function PortalNewTicket() {
               boxShadow:'0 4px 12px rgba(79,70,229,0.3)'}}>
             View My Tickets
           </button>
-          <button onClick={()=>{setSuccess(null);setForm({title:'',description:'',priorityId:'3',category:'',customIssueType:''})}}
+          <button onClick={()=>{setSuccess(null);setFiles([]);setFilesFailed(false);setForm({title:'',description:'',priorityId:'3',category:'',customIssueType:''})}}
             style={{padding:'10px 20px',background:'#F3F4F6',color:'#374151',
               border:'1px solid #E5E7EB',borderRadius:'8px',fontSize:'13px',
               fontWeight:'600',cursor:'pointer',fontFamily:'inherit'}}>
@@ -389,6 +407,14 @@ export default function PortalNewTicket() {
                   {form.description?.length || 0} chars
                 </span>
               </div>
+            </div>
+
+            {/* Files */}
+            <div style={{marginBottom:'24px'}}>
+              <div style={{fontSize:'13px',fontWeight:'700',color:'#374151',marginBottom:'8px'}}>
+                Screenshots or files (optional)
+              </div>
+              <FilePicker files={files} onChange={setFiles} disabled={loading} />
             </div>
 
             {/* Priority selector with suggestion */}
