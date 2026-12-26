@@ -3,6 +3,8 @@ const router = express.Router();
 const db = require('../config/database');
 const { buildTicketFilter } = require('../services/ticketFilterService');
 const { createNotification } = require('../services/inAppNotificationService');
+const { getAdminReport } = require('../services/adminReportService');
+const { parseDays } = require('../utils/period');
 
 const {
   getSystemStats,
@@ -366,177 +368,18 @@ router.get('/audit-logs', async (req, res) => {
 });
 
 /**
- * 8. GET /api/admin/reports — all report data
+ * 8. GET /api/admin/reports — figures of all companies
+ * Query: days (optional, only tickets raised since then)
  */
 router.get('/reports', async (req, res) => {
+  const days = parseDays(req.query.days);
+  if (days === undefined) {
+    return res.status(400).json({ success: false, message: 'Days must be a number from 1 to 9999' });
+  }
   try {
-    // Tickets per company
-    const byCompanyResult = await db.query(`
-      SELECT 
-        c.Name AS CompanyName, 
-        COUNT(t.TicketID) as count,
-        SUM(CASE WHEN s.Name IN ('Resolved', 'Closed') THEN 1 ELSE 0 END) as solvedCount
-      FROM Companies c
-      LEFT JOIN Tickets t ON c.CompanyID = t.CompanyID AND IFNULL(t.IsDeleted, 0) = 0
-      LEFT JOIN Status s ON t.StatusID = s.StatusID
-      WHERE IFNULL(c.IsDeleted, 0) = 0
-      GROUP BY c.CompanyID, c.Name
-      ORDER BY count DESC
-    `);
-    const byCompany = byCompanyResult.recordset || byCompanyResult[0] || [];
-
-    // Tickets by status
-    const byStatusResult = await db.query(`
-      SELECT s.Name AS StatusName, COUNT(t.TicketID) as count
-      FROM Status s
-      LEFT JOIN Tickets t ON s.StatusID = t.StatusID AND IFNULL(t.IsDeleted, 0) = 0
-      GROUP BY s.StatusID, s.Name
-    `);
-    const byStatus = byStatusResult.recordset || byStatusResult[0] || [];
-
-    // Tickets by priority
-    const byPriorityResult = await db.query(`
-      SELECT p.Name AS PriorityName, COUNT(t.TicketID) as count
-      FROM Priority p
-      LEFT JOIN Tickets t ON p.PriorityID = t.PriorityID AND IFNULL(t.IsDeleted, 0) = 0
-      GROUP BY p.PriorityID, p.Name
-      ORDER BY p.PriorityID ASC
-    `);
-    const byPriority = byPriorityResult.recordset || byPriorityResult[0] || [];
-
-    // Engineer performance
-    const engineerPerfResult = await db.query(`
-      SELECT
-        u.Name,
-        COUNT(t.TicketID) as totalAssigned,
-        SUM(CASE WHEN s.StatusID IN (4, 5) THEN 1 ELSE 0 END) as resolved,
-        SUM(CASE WHEN t.SLADeadline < NOW() AND s.StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) as overdue
-      FROM Users u
-      LEFT JOIN Tickets t  ON t.AssignedTo = u.UserID AND IFNULL(t.IsDeleted, 0) = 0
-      LEFT JOIN Status  s  ON t.StatusID   = s.StatusID
-      WHERE u.Role = 'Engineer' AND IFNULL(u.IsDeleted, 0) = 0
-      GROUP BY u.UserID, u.Name
-      ORDER BY resolved DESC
-    `);
-    const engineerPerf = engineerPerfResult.recordset || engineerPerfResult[0] || [];
-
-    // SLA compliance
-    const slaResult = await db.query(`
-      SELECT
-        COUNT(*) as total,
-        SUM(CASE WHEN ResolvedAt <= SLADeadline THEN 1 ELSE 0 END) as onTime
-      FROM Tickets
-      WHERE StatusID IN (SELECT StatusID FROM Status WHERE StatusID IN (4, 5))
-        AND IFNULL(IsDeleted, 0) = 0
-    `);
-    const slaData = (slaResult.recordset || slaResult[0] || [])[0] || {};
-    const slaRate = slaData.total > 0
-      ? Math.round((slaData.onTime / slaData.total) * 100)
-      : 100;
-
-    // Overdue breakdown: resolved vs pending
-    const overdueBreakdownResult = await db.query(`
-      SELECT
-        SUM(CASE WHEN ResolvedAt > SLADeadline AND StatusID IN (4, 5) THEN 1 ELSE 0 END) as overdue_resolved,
-        SUM(CASE WHEN SLADeadline < NOW() AND StatusID NOT IN (4, 5) THEN 1 ELSE 0 END) as overdue_pending
-      FROM Tickets
-      WHERE IFNULL(IsDeleted, 0) = 0
-    `);
-    const overdueBreakdownData = (overdueBreakdownResult.recordset || overdueBreakdownResult[0] || [])[0] || {};
-    const overdueResolved = overdueBreakdownData.overdue_resolved || 0;
-    const overduePending = overdueBreakdownData.overdue_pending || 0;
-
-    // Average resolution time (hours)
-    const avgResolutionResult = await db.query(`
-      SELECT
-        AVG(TIMESTAMPDIFF(HOUR, CreatedAt, ResolvedAt)) as avgHours
-      FROM Tickets
-      WHERE StatusID IN (4, 5) AND IFNULL(IsDeleted, 0) = 0
-    `);
-    const avgResolutionData = (avgResolutionResult.recordset || avgResolutionResult[0] || [])[0] || {};
-    const avgResolutionTime = avgResolutionData.avgHours ? Math.round(avgResolutionData.avgHours) : 0;
-
-    // Monthly trend (based on date range)
-    const days = req.query.days ? parseInt(req.query.days) : 30;
-    const monthsNeeded = Math.ceil(days / 30);
-    const monthlyResult = await db.query(`
-      SELECT
-        DATE_FORMAT(CreatedAt, '%b %Y') as month,
-        COUNT(*) as count
-      FROM Tickets
-      WHERE CreatedAt >= DATE_SUB(NOW(), INTERVAL ${monthsNeeded} MONTH)
-        AND IFNULL(IsDeleted, 0) = 0
-      GROUP BY DATE_FORMAT(CreatedAt, '%Y-%m'), DATE_FORMAT(CreatedAt, '%b %Y')
-      ORDER BY DATE_FORMAT(CreatedAt, '%Y-%m') ASC
-    `);
-    const monthlyTrend = monthlyResult.recordset || monthlyResult[0] || [];
-
-    // Daily ticket trend (last 7 days)
-    const dailyTrendResult = await db.query(`
-      SELECT
-        DATE_FORMAT(CreatedAt, '%a %m/%d') as day,
-        COUNT(*) as created,
-        SUM(CASE WHEN StatusID IN (4, 5) THEN 1 ELSE 0 END) as resolved
-      FROM Tickets
-      WHERE CreatedAt >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-        AND IFNULL(IsDeleted, 0) = 0
-      GROUP BY DATE(CreatedAt), DATE_FORMAT(CreatedAt, '%a %m/%d')
-      ORDER BY DATE(CreatedAt) ASC
-    `);
-    const dailyTicketTrendRaw = dailyTrendResult.recordset || dailyTrendResult[0] || [];
-
-    // Daily SLA compliance trend (last 7 days)
-    const dailySLAResult = await db.query(`
-      SELECT
-        DATE_FORMAT(CreatedAt, '%a %m/%d') as day,
-        COUNT(*) as total,
-        SUM(CASE WHEN ResolvedAt <= SLADeadline THEN 1 ELSE 0 END) as onTime
-      FROM Tickets
-      WHERE StatusID IN (4, 5)
-        AND CreatedAt >= DATE_SUB(NOW(), INTERVAL 7 DAY)
-        AND IFNULL(IsDeleted, 0) = 0
-      GROUP BY DATE(CreatedAt), DATE_FORMAT(CreatedAt, '%a %m/%d')
-      ORDER BY DATE(CreatedAt) ASC
-    `);
-    const dailySLATrendRaw = dailySLAResult.recordset || dailySLAResult[0] || [];
-    
-    // Generate all 7 days with matching date format
-    const allDays = [];
-    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    for (let i = 6; i >= 0; i--) {
-      const date = new Date();
-      date.setDate(date.getDate() - i);
-      const weekday = weekdays[date.getDay()];
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      const dayStr = `${weekday} ${month}/${day}`;
-      allDays.push(dayStr);
-    }
-    
-    // Map the data and fill missing days
-    const dailyTicketTrend = allDays.map(day => {
-      const found = dailyTicketTrendRaw.find(item => item.day === day);
-      return {
-        day,
-        created: Number(found?.created) || 0,
-        resolved: Number(found?.resolved) || 0
-      };
-    });
-    const dailySLATrend = allDays.map(day => {
-      const found = dailySLATrendRaw.find(item => item.day === day);
-      return {
-        day: day,
-        slaRate: found?.total > 0 ? Math.round((found.onTime / found.total) * 100) : null
-      };
-    });
-
-    res.json({ success: true, data: {
-      byCompany, byStatus, byPriority,
-      engineerPerf, slaRate, monthlyTrend, avgResolutionTime,
-      overdueResolved, overduePending, dailyTicketTrend, dailySLATrend
-    }});
+    res.json({ success: true, data: await getAdminReport(days) });
   } catch(err) {
-    console.error(err);
+    console.error('Admin reports error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });

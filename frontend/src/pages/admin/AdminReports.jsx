@@ -1,672 +1,203 @@
-import React, { useState, useEffect } from 'react';
-import api from '../../services/api';
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import StatStrip from '../../components/ui/StatStrip';
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import useLoad from '../../hooks/useLoad';
+import BarList from '../../components/ui/BarList';
 import ExportButtons from '../../components/ui/ExportButtons';
-import '../../styles/admin.css';
+import PeriodButtons, { usePeriod } from '../../components/ui/PeriodButtons';
+import StatStrip from '../../components/ui/StatStrip';
+import { PriorityLabel, StatusBadge } from '../../components/ui/TicketLabels';
+import { TicketProblem } from '../../components/ui/TicketPageParts';
+import { getPriorityColor, getStatusColor } from '../../constants/statusConfig';
+
+const BLUE = getStatusColor('Open').dot;
+const GREEN = getStatusColor('Resolved').dot;
+const ORANGE = getPriorityColor('High').dot;
+
+const percent = (part, whole) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–');
+const formatHours = (hours) => {
+  if (hours === null) return '–';
+  if (hours < 1) return 'Under 1 hour';
+  return hours < 48 ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : `${Math.round(hours / 24)} days`;
+};
+
+/** `start` is a day such as 2026-01-31, read as local time. */
+const formatStep = (start, unit, long) => {
+  const text = new Date(`${start}T00:00:00`).toLocaleDateString('en-IN', unit === 'month'
+    ? { month: 'short', year: long ? 'numeric' : '2-digit' }
+    : { day: 'numeric', month: 'short' });
+  return long && unit === 'week' ? `Week from ${text}` : text;
+};
+
+function ChartTooltip({ active, payload, label, unit, series }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tooltip">
+      <strong>{formatStep(label, unit, true)}</strong>
+      {series.map(({ key, name, color }) => (
+        <div key={key}><span className="chart-key" style={{ background: color }} />{name}: {payload[0].payload[key]}</div>
+      ))}
+    </div>
+  );
+}
+
+/** Columns per day, week or month. `stacked` puts the series on top of each other. */
+function TrendChart({ title, empty, trend: { unit, points }, series, stacked }) {
+  const many = points.length > 20;
+  const isEmpty = points.every((point) => series.every(({ key }) => point[key] === 0));
+  return (
+    <div className="card">
+      <h2 className="card-title">{title}</h2>
+      {isEmpty ? <p className="report-empty">{empty}</p> : (
+        <>
+          <div className="chart-legend">
+            {series.map(({ key, name, color }) => (
+              <span key={key}><span className="chart-key" style={{ background: color }} />{name}</span>
+            ))}
+          </div>
+          <ResponsiveContainer width="100%" height={230}>
+            <BarChart data={points} margin={{ top: 6, right: 4, left: -24, bottom: 0 }} barGap={many ? 1 : 2} barCategoryGap={many ? '8%' : '22%'}>
+              <CartesianGrid vertical={false} stroke="#EDEFF4" />
+              <XAxis dataKey="start" tickFormatter={(start) => formatStep(start, unit)} minTickGap={10}
+                tick={{ fontSize: 12, fill: '#565D73' }} tickLine={false} axisLine={{ stroke: '#DFE2EA' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#565D73' }} tickLine={false} axisLine={false} />
+              <Tooltip cursor={{ fill: '#F5F6F9' }} content={<ChartTooltip unit={unit} series={series} />} />
+              {series.map(({ key, color }) => (
+                <Bar key={key} dataKey={key} fill={color} maxBarSize={22} isAnimationActive={false}
+                  {...(stacked ? { stackId: 'all', stroke: '#fff', strokeWidth: 1 } : { radius: [4, 4, 0, 0] })} />
+              ))}
+            </BarChart>
+          </ResponsiveContainer>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Report({ report, days }) {
+  const { summary, byStatus, byPriority, companies, engineers, trend } = report;
+  const when = trend.unit === 'month' ? 'last 12 months' : `last ${days} days`;
+  const listOf = (filters) => `/admin/tickets?${new URLSearchParams({ ...filters, ...(days && { days }) })}`;
+  const overdue = (count, filters) => (
+    <td className={count > 0 ? 'is-alert' : undefined}>
+      {count > 0 ? <Link to={listOf({ ...filters, overdue: '1' })}>{count}</Link> : 0}
+    </td>
+  );
+
+  return (
+    <>
+      <StatStrip
+        items={[
+          { label: 'Tickets raised', tone: 'indigo', value: summary.total, to: listOf({}) },
+          { label: 'Finished', tone: 'green', value: summary.finished, hint: `${percent(summary.finished, summary.total)} of these tickets`, to: listOf({ status: 'finished' }) },
+          { label: 'Overdue now', value: summary.overdue, alert: true, to: listOf({ overdue: '1' }) },
+          { label: 'Finished on time', tone: 'teal', value: percent(summary.onTime, summary.finished), hint: `${summary.onTime} of ${summary.finished} finished tickets` },
+          { label: 'Average time to finish', tone: 'blue', value: formatHours(summary.averageHours) },
+        ]}
+      />
+
+      <div className="chart-pair">
+        <TrendChart title={`Raised and finished, ${when}`} empty="No tickets were raised or finished in this time." trend={trend}
+          series={[{ key: 'raised', name: 'Raised', color: BLUE }, { key: 'finished', name: 'Finished', color: GREEN }]} />
+        <TrendChart title={`Finished on time or late, ${when}`} empty="No tickets were finished in this time." trend={trend} stacked
+          series={[{ key: 'onTime', name: 'On time', color: GREEN }, { key: 'late', name: 'Late', color: ORANGE }]} />
+        {days && (
+          <p className="chart-note">
+            The charts count every ticket on the day it was finished, also tickets raised before this period.
+            The other figures only count tickets raised in this period.
+          </p>
+        )}
+        <details className="chart-numbers">
+          <summary>Show the charts as a table</summary>
+          <table className="report-table">
+            <thead>
+              <tr><th>{{ day: 'Day', week: 'Week', month: 'Month' }[trend.unit]}</th><th>Raised</th><th>Finished</th><th>On time</th><th>Late</th></tr>
+            </thead>
+            <tbody>
+              {trend.points.map((point) => (
+                <tr key={point.start}>
+                  <td>{formatStep(point.start, trend.unit, true)}</td>
+                  <td>{point.raised}</td><td>{point.finished}</td><td>{point.onTime}</td><td>{point.late}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      </div>
+
+      <div className="chart-pair">
+        <div className="card">
+          <h2 className="card-title">Tickets by status</h2>
+          <BarList rows={byStatus.map(({ name, total }) => (
+            { name, label: <StatusBadge status={name} />, value: total, color: getStatusColor(name).dot }))} />
+        </div>
+        <div className="card">
+          <h2 className="card-title">Tickets by priority</h2>
+          <BarList rows={byPriority.map(({ name, total }) => (
+            { name, label: <PriorityLabel priority={name} />, value: total, color: getPriorityColor(name).dot }))} />
+        </div>
+      </div>
+
+      <div className="card">
+        <h2 className="card-title">Companies</h2>
+        <table className="report-table">
+          <thead><tr><th>Company</th><th>Raised</th><th>Finished</th><th>Still open</th><th>Overdue</th></tr></thead>
+          <tbody>
+            {companies.map(({ id, name, total, finished, overdue: late }) => (
+              <tr key={id}>
+                <td><Link to={listOf({ company: id })}>{name}</Link></td>
+                <td>{total}</td>
+                <td>{finished}</td>
+                <td>{total - finished}</td>
+                {overdue(late, { company: id })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {companies.length === 0 && <p className="report-empty">No companies yet.</p>}
+      </div>
+
+      <div className="card">
+        <h2 className="card-title">Engineers</h2>
+        <table className="report-table">
+          <thead><tr><th>Engineer</th><th>Assigned</th><th>Finished</th><th>Share finished</th><th>Overdue</th></tr></thead>
+          <tbody>
+            {engineers.map(({ id, name, total, finished, overdue: late }) => (
+              <tr key={id}>
+                <td><Link to={listOf({ engineer: id })}>{name}</Link></td>
+                <td>{total}</td>
+                <td>{finished}</td>
+                <td>{percent(finished, total)}</td>
+                {overdue(late, { engineer: id })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {engineers.length === 0 && <p className="report-empty">No engineers yet.</p>}
+      </div>
+    </>
+  );
+}
 
 export default function AdminReports() {
-  const [reports, setReports] = useState(null);
-  const [filteredReports, setFilteredReports] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [dateRange] = useState(30);
-  const [openFilterKey, setOpenFilterKey] = useState(null);
-  const [columnFilters, setColumnFilters] = useState({
-    engineer: '',
-    company: '',
-  });
-
-  useEffect(() => {
-    fetchReports();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateRange]);
-
-  useEffect(() => {
-    if (reports) {
-      applyFilters();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columnFilters, reports]);
-
-  const fetchReports = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get('/admin/reports', {
-        params: { days: dateRange },
-      });
-      setReports(res.data.data);
-      setError('');
-    } catch (err) {
-      console.error('Error fetching reports:', err);
-      setError('Failed to load reports');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const applyFilters = () => {
-    if (!reports) return;
-    
-    const filtered = {
-      ...reports,
-      engineerPerf: (reports.engineerPerf || []).filter(eng => {
-        const name = (eng.Name || '').toLowerCase();
-        return !columnFilters.engineer || name.includes(columnFilters.engineer.toLowerCase());
-      }),
-    };
-    
-    setFilteredReports(filtered);
-  };
-
-  const handleResetFilters = () => {
-    setColumnFilters({ engineer: '', company: '' });
-    setOpenFilterKey(null);
-  };
-
-  const engineerOptions = reports?.engineerPerf?.map(e => e.Name) || [];
-
-  if (loading) {
-    return (
-      <div className="admin-page">
-        <div style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
-          Loading reports...
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="admin-page">
-        <div className="admin-alert admin-alert-error">{error}</div>
-      </div>
-    );
-  }
-
-  const displayReports = filteredReports || reports;
-  const countTickets = (statuses) => (reports?.byStatus || [])
-    .filter((row) => !statuses || statuses.includes(row.StatusName))
-    .reduce((sum, row) => sum + Number(row.count), 0);
-  const totalTickets = countTickets();
-  const resolvedTickets = countTickets(['Resolved', 'Closed']);
-
-  const HeaderCell = ({ label, keyName, type = 'text', options = [] }) => {
-    const isOpen = openFilterKey === keyName;
-    const [searchText, setSearchText] = useState('');
-
-    const filteredOptions = type === 'select' 
-      ? options.filter(opt => String(opt).toLowerCase().includes(searchText.toLowerCase()))
-      : [];
-
-    useEffect(() => {
-      const handleClickOutside = () => {
-        if (isOpen) setOpenFilterKey(null);
-      };
-      if (isOpen) document.addEventListener('click', handleClickOutside);
-      return () => document.removeEventListener('click', handleClickOutside);
-    }, [isOpen]);
-
-    return (
-      <th style={{ position: 'relative' }}>
-        <div className="header-filter-wrap" style={{ position: 'relative', display: 'inline-block' }}>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpenFilterKey(isOpen ? null : keyName);
-              setSearchText('');
-            }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'transparent',
-              border: 'none',
-              color: 'inherit',
-              font: 'inherit',
-              fontWeight: 700,
-              cursor: 'pointer',
-              padding: 0,
-            }}
-          >
-            {label}
-            <span style={{ fontSize: 11, opacity: 0.8 }}>▼</span>
-          </button>
-
-          {isOpen && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                left: 0,
-                zIndex: 30,
-                background: '#fff',
-                border: '1px solid #E5E7EB',
-                borderRadius: 10,
-                minWidth: 220,
-                boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
-              }}
-            >
-              <input
-                type="text"
-                placeholder={`Search ${label}...`}
-                value={searchText}
-                onChange={(e) => setSearchText(e.target.value)}
-                autoFocus
-                style={{
-                  width: '100%',
-                  padding: '10px 12px',
-                  border: 'none',
-                  borderBottom: '1px solid #E5E7EB',
-                  fontSize: '13px',
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                  borderRadius: '10px 10px 0 0',
-                }}
-              />
-              <div style={{ maxHeight: '200px', overflowY: 'auto' }}>
-                {filteredOptions.length === 0 ? (
-                  <div style={{ padding: '12px', color: '#9CA3AF', textAlign: 'center', fontSize: '13px' }}>
-                    No results
-                  </div>
-                ) : (
-                  filteredOptions.map(opt => (
-                    <div
-                      key={opt}
-                      onClick={() => {
-                        setColumnFilters((p) => ({ ...p, [keyName]: opt }));
-                        setOpenFilterKey(null);
-                        setSearchText('');
-                      }}
-                      style={{
-                        padding: '10px 12px',
-                        cursor: 'pointer',
-                        backgroundColor: columnFilters[keyName] === opt ? '#F3F4F6' : '#fff',
-                        borderLeft: columnFilters[keyName] === opt ? '4px solid #3B82F6' : '4px solid transparent',
-                        color: columnFilters[keyName] === opt ? '#1F2937' : '#6B7280',
-                        fontWeight: columnFilters[keyName] === opt ? '600' : '400',
-                        fontSize: '14px',
-                      }}
-                      onMouseEnter={(e) => e.target.style.backgroundColor = '#F9FAFB'}
-                      onMouseLeave={(e) => e.target.style.backgroundColor = columnFilters[keyName] === opt ? '#F3F4F6' : '#fff'}
-                    >
-                      {opt}
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </th>
-    );
-  };
+  const [days, setDays] = usePeriod();
+  const { data, problem, reload } = useLoad([`/admin/reports${days && `?days=${days}`}`]);
 
   return (
     <div className="admin-page">
       <div className="admin-page-header">
         <div>
-          <h1 className="admin-page-title">Reports & Analytics</h1>
-          <p className="admin-page-sub">System-wide performance metrics and insights</p>
+          <h1 className="admin-page-title">Reports</h1>
+          <p className="admin-page-sub">
+            {days ? `Tickets raised in the last ${days} days, across all companies` : 'All tickets, across all companies'}
+          </p>
         </div>
-        <ExportButtons />
+        <ExportButtons days={days || undefined} />
       </div>
-
-      <StatStrip
-        items={[
-          { label: 'Total tickets', tone: 'indigo', value: totalTickets },
-          { label: 'Resolved', tone: 'green', value: resolvedTickets },
-          { label: 'Overdue now', value: displayReports?.overduePending || 0, alert: true },
-          { label: 'Resolved late', tone: 'amber', value: displayReports?.overdueResolved || 0 },
-          { label: 'Average resolution', tone: 'blue', value: `${displayReports?.avgResolutionTime || 0}h` },
-          { label: 'Resolved on time', tone: 'teal', value: `${displayReports?.slaRate || 0}%` },
-        ]}
-      />
-
-      {/* Ticket Trend Chart */}
-      <div style={{
-        background: '#fff',
-        borderRadius: '8px',
-        padding: '20px',
-        border: '1px solid #E5E7EB',
-        marginBottom: '24px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-      }}>
-        <div style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: '#1F2937' }}>
-          Ticket Activity (Last 7 Days)
-        </div>
-        {displayReports?.dailyTicketTrend && displayReports.dailyTicketTrend.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={displayReports.dailyTicketTrend}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-              <XAxis dataKey="day" stroke="#6B7280" style={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} stroke="#6B7280" style={{ fontSize: 12 }} />
-              <Tooltip cursor={false} contentStyle={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: '6px' }} />
-              <Legend />
-              <Bar isAnimationActive={false} dataKey="created" fill="#3B82F6" name="Created" radius={[4, 4, 0, 0]} />
-              <Bar isAnimationActive={false} dataKey="resolved" fill="#10B981" name="Resolved" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        ) : (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
-            No ticket activity data available
-          </div>
-        )}
-      </div>
-
-      {/* SLA Compliance Trend Chart */}
-      <div style={{
-        background: '#fff',
-        borderRadius: '8px',
-        padding: '20px',
-        border: '1px solid #E5E7EB',
-        marginBottom: '24px',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-      }}>
-        <div style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: '#1F2937' }}>
-          SLA Compliance Trend (Last 7 Days)
-        </div>
-        {displayReports?.dailySLATrend && displayReports.dailySLATrend.length > 0 ? (
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={displayReports.dailySLATrend} margin={{ top: 5, right: 30, left: 0, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
-              <XAxis dataKey="day" stroke="#6B7280" style={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} stroke="#6B7280" style={{ fontSize: 12 }} domain={[0, 100]} />
-              <Tooltip 
-                cursor={false}
-                contentStyle={{ background: '#fff', border: '1px solid #E5E7EB', borderRadius: '6px' }}
-                formatter={(value) => `${value}%`}
-              />
-              <Legend />
-              <Line
-                isAnimationActive={false}
-                type="monotone" 
-                dataKey="slaRate" 
-                stroke="#3B82F6" 
-                name="SLA Compliance %" 
-                strokeWidth={2}
-                dot={{ fill: '#3B82F6', r: 4 }}
-                activeDot={{ r: 6 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        ) : (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
-            No SLA compliance data available
-          </div>
-        )}
-      </div>
-
-      {/* Distribution Charts */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-        
-        {/* Tickets by Status Pie Chart */}
-        <div style={{
-          background: '#fff',
-          borderRadius: '8px',
-          padding: '20px',
-          border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-        }}>
-          <div style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: '#1F2937' }}>
-            Tickets by Status
-          </div>
-          {displayReports?.byStatus && displayReports.byStatus.length > 0 ? (
-            <ResponsiveContainer width="100%" height={380}>
-              <PieChart>
-                <Pie
-                isAnimationActive={false}
-                  data={displayReports.byStatus.map((item) => ({
-                    name: item.StatusName,
-                    value: item.count,
-                  }))}
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={100}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {['#3B82F6', '#10B981', '#F59E0B', '#DC2626', '#8B5CF6'].map((color, idx) => (
-                    <Cell key={`cell-${idx}`} fill={color} />
-                  ))}
-                </Pie>
-                <Tooltip cursor={false} formatter={(value) => `${value}`} />
-                <Legend verticalAlign="bottom" height={36} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <div style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>No status data</div>
-          )}
-        </div>
-
-        {/* Tickets by Priority Pie Chart */}
-        <div style={{
-          background: '#fff',
-          borderRadius: '8px',
-          padding: '20px',
-          border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-        }}>
-          <div style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: '#1F2937' }}>
-            Tickets by Priority
-          </div>
-          {displayReports?.byPriority && displayReports.byPriority.length > 0 ? (
-            <ResponsiveContainer width="100%" height={380}>
-              <PieChart>
-                <Pie
-                isAnimationActive={false}
-                  data={displayReports.byPriority.map((item) => ({
-                    name: item.PriorityName,
-                    value: item.count,
-                  }))}
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={100}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {['#DC2626', '#F59E0B', '#10B981'].map((color, idx) => (
-                    <Cell key={`cell-${idx}`} fill={color} />
-                  ))}
-                </Pie>
-                <Tooltip cursor={false} formatter={(value) => `${value}`} />
-                <Legend verticalAlign="bottom" height={36} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <div style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>No priority data</div>
-          )}
-        </div>
-      </div>
-
-      {/* Tickets by Company Table */}
-      <div style={{
-        background: '#fff',
-        borderRadius: '8px',
-        padding: '20px',
-        border: '1px solid #E5E7EB',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-        marginBottom: '24px',
-      }}>
-        <div style={{ fontSize: '18px', fontWeight: '700', marginBottom: '16px', color: '#1F2937' }}>
-          Top Five Company Tickets
-        </div>
-        {displayReports?.byCompany && displayReports.byCompany.length > 0 ? (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: '14px',
-              tableLayout: 'fixed',
-            }}>
-              <thead>
-                <tr style={{ background: '#F3F4F6', borderBottom: '2px solid #E5E7EB' }}>
-                  <th style={{
-                    padding: '12px 12px',
-                    textAlign: 'center',
-                    fontWeight: '600',
-                    color: '#1F2937',
-                    width: '60px',
-                  }}>Sr. No</th>
-                  <th style={{
-                    padding: '12px 20px',
-                    textAlign: 'left',
-                    fontWeight: '600',
-                    color: '#1F2937',
-                    width: '40%',
-                  }}>Company Name</th>
-                  <th style={{
-                    padding: '12px 8px',
-                    textAlign: 'center',
-                    fontWeight: '600',
-                    color: '#1F2937',
-                    width: '20%',
-                  }}>Total Tickets</th>
-                  <th style={{
-                    padding: '12px 8px',
-                    textAlign: 'center',
-                    fontWeight: '600',
-                    color: '#1F2937',
-                    width: '20%',
-                  }}>Solved Tickets</th>
-                  <th style={{
-                    padding: '12px 8px',
-                    textAlign: 'center',
-                    fontWeight: '600',
-                    color: '#1F2937',
-                    width: '20%',
-                  }}>Remaining Tickets</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...displayReports.byCompany].sort((a, b) => b.count - a.count).slice(0, 5).map((company, idx) => {
-                  const totalTickets = company.count || 0;
-                  const solvedTickets = company.solvedCount || 0;
-                  const remainingTickets = totalTickets - solvedTickets;
-                  
-                  return (
-                    <tr key={idx} style={{
-                      borderBottom: '1px solid #E5E7EB',
-                      background: idx % 2 === 0 ? '#fff' : '#F9FAFB',
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.background = '#F3F4F6'}
-                    onMouseLeave={(e) => e.currentTarget.style.background = idx % 2 === 0 ? '#fff' : '#F9FAFB'}>
-                      <td style={{
-                        padding: '12px 12px',
-                        textAlign: 'center',
-                        color: '#6B7280',
-                        fontWeight: '500',
-                      }}>{idx + 1}</td>
-                      <td style={{
-                        padding: '12px 20px',
-                        color: '#1F2937',
-                        fontWeight: '500',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}>{company.CompanyName}</td>
-                      <td style={{
-                        padding: '12px 8px',
-                        textAlign: 'center',
-                        color: '#4F46E5',
-                        fontWeight: '700',
-                      }}>{totalTickets}</td>
-                      <td style={{
-                        padding: '12px 8px',
-                        textAlign: 'center',
-                        color: '#10B981',
-                        fontWeight: '700',
-                      }}>{solvedTickets}</td>
-                      <td style={{
-                        padding: '12px 8px',
-                        textAlign: 'center',
-                        color: '#EF4444',
-                        fontWeight: '700',
-                      }}>{remainingTickets}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>No company data</div>
-        )}
-      </div>
-
-      {/* Engineer Performance */}
-      <div style={{
-        background: '#fff',
-        borderRadius: '8px',
-        border: '1px solid #E5E7EB',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-        marginBottom: '24px',
-        padding: '16px',
-      }}>
-        <div style={{ fontSize: '18px', fontWeight: '700', marginBottom: '12px', color: '#1F2937' }}>
-          Engineer Performance
-        </div>
-
-        {/* Filter Reset Button */}
-        {Object.values(columnFilters).some(v => v) && (
-          <div style={{ marginBottom: '12px' }}>
-            <button
-              onClick={handleResetFilters}
-              style={{
-                padding: '6px 12px',
-                background: '#F3F4F6',
-                border: '1px solid #E5E7EB',
-                borderRadius: '6px',
-                cursor: 'pointer',
-                fontSize: '13px',
-                color: '#6B7280',
-              }}
-            >
-              Clear Filters
-            </button>
-          </div>
-        )}
-
-        <div className="admin-table-container admin-desktop-table">
-          <table className="admin-table">
-            <thead className="admin-table-header">
-              <tr>
-                <HeaderCell label="Engineer" keyName="engineer" type="select" options={engineerOptions} />
-                <th>Total Assigned</th>
-                <th>Resolved</th>
-                <th>Overdue</th>
-                <th>Resolution Rate</th>
-              </tr>
-            </thead>
-            <tbody className="admin-table-body">
-              {displayReports?.engineerPerf && displayReports.engineerPerf.length > 0 ? (
-                displayReports.engineerPerf.map((eng, i) => {
-                  const resolutionRate = eng.totalAssigned > 0 
-                    ? Math.round((eng.resolved / eng.totalAssigned) * 100)
-                    : 0;
-                  
-                  return (
-                    <tr key={i}>
-                      <td style={{ fontWeight: '600', color: '#111827' }}>
-                        {eng.Name}
-                      </td>
-                      <td style={{ color: '#6B7280' }}>
-                        {eng.totalAssigned}
-                      </td>
-                      <td>
-                        <span
-                          style={{
-                            display: 'inline-block',
-                            padding: '4px 10px',
-                            borderRadius: '6px',
-                            fontSize: '12px',
-                            fontWeight: '600',
-                            background: '#DCFCE7',
-                            color: '#065F46',
-                          }}
-                        >
-                          {eng.resolved}
-                        </span>
-                      </td>
-                      <td>
-                        {eng.overdue > 0 ? (
-                          <span
-                            style={{
-                              display: 'inline-block',
-                              padding: '4px 10px',
-                              borderRadius: '6px',
-                              fontSize: '12px',
-                              fontWeight: '600',
-                              background: '#FECACA',
-                              color: '#991B1B',
-                            }}
-                          >
-                            {eng.overdue}
-                          </span>
-                        ) : (
-                          <span style={{ color: '#9CA3AF' }}>—</span>
-                        )}
-                      </td>
-                      <td style={{ color: '#111827', fontWeight: '600' }}>
-                        {resolutionRate}%
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan="5" style={{ textAlign: 'center', padding: '20px', color: '#9CA3AF' }}>
-                    No engineer data
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="admin-mobile-cards">
-          {displayReports?.engineerPerf && displayReports.engineerPerf.length > 0 ? (
-            displayReports.engineerPerf.map((eng, i) => {
-              const totalAssigned = parseInt(eng.totalAssigned) || 0;
-              const resolved = parseInt(eng.resolved) || 0;
-              const overdue = parseInt(eng.overdue) || 0;
-              const resolutionRate = totalAssigned > 0
-                ? Math.round((resolved / totalAssigned) * 100)
-                : 0;
-
-              return (
-                <div key={`eng-mobile-${i}`} className="admin-mobile-card">
-                  <div style={{ fontWeight: 700, color: '#111827', marginBottom: 10 }}>{eng.Name}</div>
-                  <div style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>Total Assigned: {totalAssigned}</div>
-                  <div style={{ marginBottom: 6 }}>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        padding: '4px 10px',
-                        borderRadius: '6px',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        background: '#DCFCE7',
-                        color: '#065F46',
-                      }}
-                    >
-                      Resolved: {resolved}
-                    </span>
-                  </div>
-                  <div style={{ marginBottom: 8 }}>
-                    {overdue > 0 ? (
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '4px 10px',
-                          borderRadius: '6px',
-                          fontSize: '12px',
-                          fontWeight: '600',
-                          background: '#FECACA',
-                          color: '#991B1B',
-                        }}
-                      >
-                        Overdue: {overdue}
-                      </span>
-                    ) : (
-                      <span style={{ color: '#9CA3AF', fontSize: 12 }}>Overdue: —</span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>
-                    Resolution Rate: {resolutionRate}%
-                  </div>
-                </div>
-              );
-            })
-          ) : (
-            <div style={{ textAlign: 'center', padding: '20px', color: '#9CA3AF' }}>No engineer data</div>
-          )}
-        </div>
-      </div>
-
-
+      <PeriodButtons days={days} onChange={setDays} />
+      {problem && <TicketProblem problem={problem} onRetry={reload} />}
+      {!problem && !data && <div className="ticket-list-message">Loading reports...</div>}
+      {data && <Report report={data[0]} days={days} />}
     </div>
   );
 }

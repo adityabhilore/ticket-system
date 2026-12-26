@@ -420,6 +420,7 @@ The token comes from `POST /api/auth/login`. JSON answers normally look like `{ 
 | **Reports and ratings** | | |
 | `GET /reports/export?format=xlsx` | Download a report; `format` is `xlsx` or `pdf`, with optional `days` and `timeZone` | Client, Manager, Admin |
 | `GET /reports/dashboard`, `GET /reports/sla` | Report figures | Client, Engineer, Manager |
+| `GET /admin/reports`, `GET /csat/stats` | Admin report figures, and client ratings; both with optional `days` | Admin; ratings also Manager |
 | `POST /csat/submit` | Rate a ticket | Client who created it |
 | **Administration** | | |
 | `/admin/...` | Users, companies, all tickets, SLA hours, audit logs, reports | Admin |

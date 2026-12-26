@@ -173,6 +173,11 @@ const getCompanyProducts = async (req, res) => {
   try {
     const { companyId } = req.params;
 
+    // Only an Admin may look at the products of another company
+    if (req.role !== 'Admin' && Number(companyId) !== Number(req.companyId)) {
+      return res.status(403).json({ success: false, message: 'You can only see the products of your own company' });
+    }
+
     const result = await db.query(`
       SELECT p.ProductID, p.ProductName, p.ProductVersion, p.Category, p.TechStack, p.Description
       FROM Products p
