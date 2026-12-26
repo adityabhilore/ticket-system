@@ -1,9 +1,9 @@
-const jwt = require('jsonwebtoken');
+const { getSessionUser } = require('../services/sessionService');
 
 /**
  * JWT token verification middleware
  */
-const verifyToken = (req, res, next) => {
+const verifyToken = async (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];
 
   if (!token) {
@@ -11,14 +11,19 @@ const verifyToken = (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = decoded.userId;
-    req.companyId = decoded.companyId;
-    req.role = decoded.role;
-    next();
+    const session = await getSessionUser(token);
+    if (!session) {
+      return res.status(401).json({ message: 'Invalid or expired token' });
+    }
+    req.userId = session.userId;
+    req.companyId = session.companyId;
+    req.role = session.role;
   } catch (err) {
-    return res.status(401).json({ message: 'Invalid or expired token' });
+    // Not a 401: that would log people out when only the database is unavailable
+    console.error('Token check error:', err.message);
+    return res.status(500).json({ message: 'Server error' });
   }
+  return next();
 };
 
 /**

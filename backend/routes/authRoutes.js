@@ -176,47 +176,4 @@ router.get('/inbound-emails', verifyToken, async (req, res) => {
  */
 router.get('/emails', verifyToken, listEmails);
 
-/**
- * POST /api/auth/test-email-trigger (DEVELOPMENT ONLY)
- * Manually trigger email notifications for testing
- * Usage: POST /api/auth/test-email-trigger with { ticketId: 64 }
- */
-router.post('/test-email-trigger', verifyToken, async (req, res) => {
-  try {
-    // Only allow in development
-    if (process.env.NODE_ENV !== 'development') {
-      return res.status(403).json({
-        success: false,
-        message: 'Test endpoint not available in production',
-      });
-    }
-
-    const { ticketId } = req.body;
-
-    if (!ticketId) {
-      return res.status(400).json({
-        success: false,
-        message: 'ticketId is required',
-      });
-    }
-
-    const { notifyTicketCreated } = require('../services/notificationService');
-
-    console.log(`\n🧪 [TEST] Manually triggering email notifications for ticket #${ticketId}\n`);
-    await notifyTicketCreated(ticketId);
-
-    res.json({
-      success: true,
-      message: `Email notifications triggered for ticket #${ticketId}. Check EmailNotifications table.`,
-    });
-  } catch (err) {
-    console.error('Test email trigger error:', err);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to trigger email notifications',
-      error: err.message,
-    });
-  }
-});
-
 module.exports = router;

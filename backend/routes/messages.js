@@ -189,7 +189,7 @@ router.get('/users', verifyToken, async (req, res) => {
         c.Name as CompanyName
       FROM Users u
       LEFT JOIN Companies c ON u.CompanyID = c.CompanyID
-      WHERE u.UserID != ?
+      WHERE u.UserID != ? AND IFNULL(u.IsDeleted, 0) = 0
       ORDER BY u.Role ASC, u.Name ASC
     `, [userId]);
 
@@ -271,7 +271,7 @@ router.post('/conversations', verifyToken, async (req, res) => {
       return res.status(400).json({ message: 'Cannot message yourself' });
 
     const otherUserResult = await db.query(
-      'SELECT Role FROM Users WHERE UserID = ?',
+      'SELECT Role FROM Users WHERE UserID = ? AND IFNULL(IsDeleted, 0) = 0',
       [otherUserId]
     );
     const otherUser = getRows(otherUserResult)?.[0];

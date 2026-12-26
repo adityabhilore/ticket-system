@@ -1,5 +1,6 @@
 const { query } = require('../config/database');
 const { hashPassword } = require('../utils/auth');
+const { disconnectUser } = require('../services/realtime');
 
 /**
  * Get system overview statistics
@@ -237,6 +238,7 @@ const deleteUser = async (req, res) => {
        WHERE UserID = ? AND IFNULL(IsDeleted, 0) = 0`,
       [deletedBy, userId]
     );
+    disconnectUser(userId);
 
     res.status(200).json({
       success: true,
@@ -272,6 +274,8 @@ const deleteCompany = async (req, res) => {
       });
     }
 
+    const members = await query('SELECT UserID FROM Users WHERE CompanyID = ?', [companyId]);
+
     // Soft delete all users in this company
     await query(
       `UPDATE Users
@@ -291,6 +295,7 @@ const deleteCompany = async (req, res) => {
        WHERE CompanyID = ? AND IFNULL(IsDeleted, 0) = 0`,
       [deletedBy, companyId]
     );
+    members.recordset.forEach(({ UserID }) => disconnectUser(UserID));
 
     res.status(200).json({
       success: true,
