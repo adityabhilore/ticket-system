@@ -4,14 +4,13 @@ const ticketService = {
   /**
    * Create new ticket
    */
-  createTicket: async (title, description, priorityId, attachments = [], productId = null) => {
+  createTicket: async (title, description, priorityId, productId = null) => {
     try {
       const response = await api.post('/tickets', {
         title,
         description,
         priorityId,
         productId,
-        attachments,
       });
       return response.data;
     } catch (error) {

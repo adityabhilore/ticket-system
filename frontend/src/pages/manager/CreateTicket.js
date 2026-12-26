@@ -5,12 +5,10 @@ import ticketService from '../../services/ticketService';
 import api from '../../services/api';
 import useResponseTimes from '../../hooks/useResponseTimes';
 import { showError } from '../../utils/helpers';
+import FilePicker from '../../components/ui/FilePicker';
+import { notify } from '../../components/ui/Feedback';
+import { uploadAttachments } from '../../services/attachmentService';
 import '../../styles/main.css';
-
-const emptyAttachment = {
-  fileName: '',
-  filePath: '',
-};
 
 const CreateTicket = () => {
   const navigate = useNavigate();
@@ -21,8 +19,8 @@ const CreateTicket = () => {
     description: '',
     priorityId: '3',
     productId: '',
-    attachments: [{ ...emptyAttachment }],
   });
+  const [files, setFiles] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -52,34 +50,6 @@ const CreateTicket = () => {
     }));
   };
 
-  const handleAttachmentChange = (index, field, value) => {
-    setFormData((prev) => ({
-      ...prev,
-      attachments: prev.attachments.map((attachment, attachmentIndex) =>
-        attachmentIndex === index
-          ? { ...attachment, [field]: value }
-          : attachment
-      ),
-    }));
-  };
-
-  const addAttachmentField = () => {
-    setFormData((prev) => ({
-      ...prev,
-      attachments: [...prev.attachments, { ...emptyAttachment }],
-    }));
-  };
-
-  const removeAttachmentField = (index) => {
-    setFormData((prev) => ({
-      ...prev,
-      attachments:
-        prev.attachments.length === 1
-          ? [{ ...emptyAttachment }]
-          : prev.attachments.filter((_, attachmentIndex) => attachmentIndex !== index),
-    }));
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -99,24 +69,24 @@ const CreateTicket = () => {
     }
 
     try {
-      const attachments = formData.attachments
-        .filter((attachment) => attachment.fileName.trim() && attachment.filePath.trim())
-        .map((attachment) => ({
-          fileName: attachment.fileName.trim(),
-          filePath: attachment.filePath.trim(),
-        }));
-
       const response = await ticketService.createTicket(
         formData.title,
         formData.description,
         parseInt(formData.priorityId, 10),
-        attachments,
         formData.productId ? parseInt(formData.productId, 10) : null
       );
 
       if (response.success) {
+        const createdTicketId = response.ticketId;
+        // The ticket exists now, so a failed upload must not look like a failed ticket.
+        if (files.length > 0) {
+          try {
+            await uploadAttachments(createdTicketId, files);
+          } catch (uploadErr) {
+            notify.error('The ticket was created, but the files could not be uploaded. Add them again here.');
+          }
+        }
         setSuccess('Ticket created successfully! Redirecting...');
-        const createdTicketId = response.ticketId || response.data?.ticketId || response.data?.TicketId;
         setTimeout(() => {
           navigate(`/tickets/${createdTicketId}`);
         }, 1500);
@@ -133,7 +103,7 @@ const CreateTicket = () => {
       <div className="card-header">
         <div>
           <h1 className="card-title">Create New Ticket</h1>
-          <p className="card-subtitle">Add issue details, choose a priority, and attach shared file links or paths.</p>
+          <p className="card-subtitle">Add issue details, choose a priority, and attach screenshots or files.</p>
         </div>
       </div>
 
@@ -217,49 +187,8 @@ const CreateTicket = () => {
           </div>
 
           <div className="form-group">
-            <div className="section-header-row">
-              <div>
-                <label style={{ marginBottom: '4px' }}>Attachments</label>
-                <p className="field-hint">Optional. Add a file name and its accessible path or URL.</p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={addAttachmentField}
-                disabled={loading}
-              >
-                Add Attachment
-              </button>
-            </div>
-
-            <div className="attachment-list">
-              {formData.attachments.map((attachment, index) => (
-                <div key={`attachment-${index}`} className="attachment-row">
-                  <input
-                    type="text"
-                    value={attachment.fileName}
-                    onChange={(e) => handleAttachmentChange(index, 'fileName', e.target.value)}
-                    placeholder="File name"
-                    disabled={loading}
-                  />
-                  <input
-                    type="text"
-                    value={attachment.filePath}
-                    onChange={(e) => handleAttachmentChange(index, 'filePath', e.target.value)}
-                    placeholder="File path or URL"
-                    disabled={loading}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => removeAttachmentField(index)}
-                    disabled={loading}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
+            <label>Screenshots or files (optional)</label>
+            <FilePicker files={files} onChange={setFiles} disabled={loading} />
           </div>
 
           <div style={{ display: 'flex', gap: '1rem' }}>

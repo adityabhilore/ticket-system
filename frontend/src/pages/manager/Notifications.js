@@ -190,6 +190,8 @@ export default function Notifications() {
       created: { color: '#4F46E5', bg: '#EEF2FF' },
       reassigned: { color: '#3B82F6', bg: '#DBEAFE' },
       commented: { color: '#10B981', bg: '#DCFCE7' },
+      attachment: { color: '#0F766E', bg: '#CCFBF1' },
+      sla_warning: { color: '#B45309', bg: '#FEF3C7' },
       sla_breach: { color: '#DC2626', bg: '#FEE2E2' },
     };
     return styles[type] || { color: '#6B7280', bg: '#F3F4F6' };
@@ -325,6 +327,8 @@ export default function Notifications() {
                   <option value="reassigned">Reassigned</option>
                   <option value="commented">Commented</option>
                   <option value="created">Created</option>
+                  <option value="attachment">Attachment</option>
+                  <option value="sla_warning">SLA Warning</option>
                   <option value="sla_breach">SLA Breach</option>
                 </select>
 

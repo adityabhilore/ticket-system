@@ -15,6 +15,7 @@ const { hashPassword } = require('../../utils/auth');
 
 const BACKEND_DIR = path.join(__dirname, '..', '..');
 const CHAT_DIR = path.join(BACKEND_DIR, 'uploads', 'chat');
+const TICKET_FILES_DIR = path.join(BACKEND_DIR, 'uploads', 'tickets');
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
 const LOOKUP_TABLES = ['status', 'priority', 'emailtemplates'];
 
@@ -106,6 +107,7 @@ const startTestApp = async () => {
     port: Number(DB_PORT) || 3306,
     user: DB_USER,
     password: DB_PASSWORD,
+    allowPublicKeyRetrieval: true, // local MySQL only, checked above
   });
 
   let server;
@@ -119,7 +121,13 @@ const startTestApp = async () => {
       server.kill();
       await exited;
     }
-    if (created) await db.query('DROP DATABASE ??', [dbName]);
+    if (created) {
+      const [files] = await db.query('SELECT FilePath FROM ??.Attachments', [dbName]).catch(() => [[]]);
+      for (const { FilePath } of files) {
+        fs.rmSync(path.join(TICKET_FILES_DIR, path.basename(FilePath)), { force: true });
+      }
+      await db.query('DROP DATABASE ??', [dbName]);
+    }
     await db.end();
     for (const file of chatFiles) fs.rmSync(path.join(CHAT_DIR, file), { force: true });
   };
@@ -135,21 +143,19 @@ const startTestApp = async () => {
     await seed(db);
 
     const port = await getFreePort();
-    server = spawn(process.execPath, ['server.js'], {
-      cwd: BACKEND_DIR,
-      env: {
-        ...process.env,
-        NODE_ENV: 'development',
-        PORT: String(port),
-        DB_DATABASE: dbName,
-        JWT_SECRET: crypto.randomBytes(32).toString('hex'),
-        // Nothing listens here, so no email can leave the machine.
-        SMTP_HOST: '127.0.0.1',
-        SMTP_PORT: '1',
-        // Turns off reading the support inbox.
-        GMAIL_CLIENT_ID: 'your-disabled-in-tests',
-      },
-    });
+    const env = {
+      ...process.env,
+      NODE_ENV: 'development',
+      PORT: String(port),
+      DB_DATABASE: dbName,
+      JWT_SECRET: crypto.randomBytes(32).toString('hex'),
+      // Nothing listens here, so no email can leave the machine.
+      SMTP_HOST: '127.0.0.1',
+      SMTP_PORT: '1',
+      // Turns off reading the support inbox.
+      GMAIL_CLIENT_ID: 'your-disabled-in-tests',
+    };
+    server = spawn(process.execPath, ['server.js'], { cwd: BACKEND_DIR, env });
     server.stdout.on('data', (chunk) => { output += chunk; });
     server.stderr.on('data', (chunk) => { output += chunk; });
 
@@ -201,7 +207,21 @@ const startTestApp = async () => {
       tokens[name] = res.body.data.token;
     }
 
+    /** Run the SLA check now instead of waiting for its schedule. */
+    const runSlaCheck = async () => {
+      const script = `require('./services/slaAlertService').sendSlaAlerts()
+        .then(() => process.exit(0), (err) => { console.error(err); process.exit(1); })`;
+      const job = spawn(process.execPath, ['-e', script], { cwd: BACKEND_DIR, env });
+      let jobOutput = '';
+      job.stdout.on('data', (chunk) => { jobOutput += chunk; });
+      job.stderr.on('data', (chunk) => { jobOutput += chunk; });
+      const code = await new Promise((resolve) => job.once('close', resolve));
+      if (code !== 0) throw new Error(`SLA check failed:\n${jobOutput}`);
+    };
+
     return {
+      origin,
+      runSlaCheck,
       request,
       login,
       tokens,

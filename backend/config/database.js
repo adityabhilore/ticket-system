@@ -5,9 +5,15 @@ const path = require('path');
 // Load .env from the correct location
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
+const host = process.env.DB_HOST || 'localhost';
+const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(host);
+
 // MySQL pool configuration
 const poolConfig = {
-  host: process.env.DB_HOST || 'localhost',
+  host,
+  // MySQL 8 logins (caching_sha2_password) need the server's public key.
+  // Fetching it without TLS is only safe when the database is on this machine.
+  allowPublicKeyRetrieval: isLocalHost,
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_DATABASE || '+',

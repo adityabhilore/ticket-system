@@ -185,10 +185,10 @@ router.put('/tickets/:ticketId/reassign', async (req, res) => {
       'SELECT TicketID, Title FROM Tickets WHERE TicketID = ? AND IFNULL(IsDeleted, 0) = 0',
       [ticketId]
     );
+    const ticket = ticketResult[0][0];
     if (!ticket) {
       return res.status(404).json({ success: false, message: 'Ticket not found' });
     }
-    const ticket = ticketResult[0][0];
     console.log('✅ Ticket found:', ticket.Title);
 
     await db.query(
