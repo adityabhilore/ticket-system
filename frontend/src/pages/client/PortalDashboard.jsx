@@ -115,12 +115,12 @@ export default function PortalDashboard() {
 
       <StatStrip
         items={[
-          { label: 'Total tickets', tone: 'indigo', value: stats.total, to: '/client/tickets?status=all' },
-          { label: 'Open', tone: 'blue', value: stats.open, hint: 'Waiting for an engineer to start', to: '/client/tickets?status=open' },
-          { label: 'In progress', tone: 'violet', value: stats.inProgress, hint: 'Being worked on', to: '/client/tickets?status=inProgress' },
-          { label: 'On hold', tone: 'amber', value: stats.onHold, hint: 'Waiting for information', to: '/client/tickets?status=onHold' },
-          { label: 'Reopened', tone: 'pink', value: stats.reopened, hint: 'Being worked on again', to: '/client/tickets?status=reopened' },
-          { label: 'Resolved or closed', tone: 'green', value: stats.resolved + stats.closed, to: '/client/tickets?status=resolved' },
+          { label: 'Total tickets', tone: 'indigo', value: stats.total, to: '/client/tickets' },
+          { label: 'Open', tone: 'blue', value: stats.open, hint: 'Waiting for an engineer to start', to: '/client/tickets?status=Open' },
+          { label: 'In progress', tone: 'violet', value: stats.inProgress, hint: 'Being worked on', to: '/client/tickets?status=In+Progress' },
+          { label: 'On hold', tone: 'amber', value: stats.onHold, hint: 'Waiting for information', to: '/client/tickets?status=On+Hold' },
+          { label: 'Reopened', tone: 'pink', value: stats.reopened, hint: 'Being worked on again', to: '/client/tickets?status=Reopened' },
+          { label: 'Resolved or closed', tone: 'green', value: stats.resolved + stats.closed, to: '/client/tickets?status=finished' },
         ]}
       />
 

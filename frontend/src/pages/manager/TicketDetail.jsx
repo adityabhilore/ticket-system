@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import api from '../../services/api';
 import { notify } from '../../components/ui/Feedback';
@@ -23,6 +23,7 @@ const timeAgo = (date) => {
 export default function TicketDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const listSearch = useLocation().state?.listSearch || '';
   const { user } = useAuth();
   const isManager  = user?.role === 'Manager';
   const isEngineer = user?.role === 'Engineer';
@@ -186,7 +187,7 @@ export default function TicketDetail() {
     <div className="portal-page">
 
       {/* Back button */}
-      <button onClick={()=>navigate(isAdmin ? '/admin/tickets' : '/tickets')}
+      <button onClick={()=>navigate(`${isAdmin ? '/admin/tickets' : '/tickets'}${listSearch}`)}
         style={{display:'flex',alignItems:'center',gap:'6px',
           background:'none',border:'none',color:'#6B7280',fontSize:'13px',
           fontWeight:'500',cursor:'pointer',padding:'0',marginBottom:'16px',

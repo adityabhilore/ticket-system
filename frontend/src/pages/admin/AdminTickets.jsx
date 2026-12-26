@@ -1,79 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
+import useTicketList from '../../hooks/useTicketList';
+import TicketFilters, { LoadMoreTickets, TicketListMessage } from '../../components/TicketFilters';
 import { confirmAction, notify } from '../../components/ui/Feedback';
 import { StatusBadge, PriorityLabel } from '../../components/ui/TicketLabels';
 import '../../styles/admin.css';
-
-// Professional Custom Dropdown Component
-const ProfessionalSelect = ({ value, onChange, options, placeholder }) => {
-  const [searchText, setSearchText] = useState('');
-
-  const filtered = options.filter((opt) =>
-    opt.toLowerCase().includes(searchText.toLowerCase())
-  );
-
-  return (
-    <div style={{ width: '100%' }}>
-      <input
-        type="text"
-        placeholder="Search..."
-        value={searchText}
-        onChange={(e) => setSearchText(e.target.value)}
-        style={{
-          width: '100%',
-          padding: '10px 12px',
-          border: '1px solid #E5E7EB',
-          borderRadius: '8px 8px 0 0',
-          fontSize: '14px',
-          outline: 'none',
-          marginBottom: '8px',
-        }}
-        autoFocus
-      />
-      <div
-        style={{
-          maxHeight: '180px',
-          overflowY: 'auto',
-          border: '1px solid #E5E7EB',
-          borderTop: 'none',
-          borderRadius: '0 0 8px 8px',
-        }}
-      >
-        {filtered.length === 0 ? (
-          <div style={{ padding: '12px', color: '#9CA3AF', textAlign: 'center', fontSize: '13px' }}>
-            No options found
-          </div>
-        ) : (
-          filtered.map((opt) => (
-            <div
-              key={opt}
-              onClick={() => onChange(opt)}
-              style={{
-                padding: '10px 12px',
-                cursor: 'pointer',
-                backgroundColor: value === opt ? '#F3F4F6' : '#fff',
-                borderLeft: value === opt ? '4px solid #4338CA' : '4px solid transparent',
-                color: value === opt ? '#1F2937' : '#6B7280',
-                fontWeight: value === opt ? '600' : '400',
-                fontSize: '14px',
-                transition: 'all 0.15s',
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.backgroundColor = '#F9FAFB';
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.backgroundColor = value === opt ? '#F3F4F6' : '#fff';
-              }}
-            >
-              {opt}
-            </div>
-          ))
-        )}
-      </div>
-    </div>
-  );
-};
 
 // Engineer Dropdown Component
 const EngineerSelect = ({ value, onChange, engineers, placeholder }) => {
@@ -150,84 +82,18 @@ const EngineerSelect = ({ value, onChange, engineers, placeholder }) => {
 
 export default function AdminTickets() {
   const navigate = useNavigate();
-  const PAGE_SIZE = 25;
-  const [tickets, setTickets] = useState([]);
-  const [allTicketCache, setAllTicketCache] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
-  const [totalCount, setTotalCount] = useState(0);
+  const list = useTicketList('/admin/tickets');
+  const { tickets, total } = list;
+  const openTicket = (id) => navigate(`/admin/tickets/${id}`, { state: list.linkState });
   const [deleting, setDeleting] = useState(null);
   const [reassigning, setReassigning] = useState(null);
   const [engineers, setEngineers] = useState([]);
   const [engineersLoading, setEngineersLoading] = useState(false);
   const [selectedEngineer, setSelectedEngineer] = useState('');
-  const [openFilterKey, setOpenFilterKey] = useState(null);
-  const [columnFilters, setColumnFilters] = useState({
-    id: '',
-    title: '',
-    company: '',
-    priority: '',
-    status: '',
-    created: '',
-    assignedTo: '',
-  });
 
   useEffect(() => {
-    fetchTickets(1, false);
     fetchEngineers();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    const onOutsideClick = (e) => {
-      if (!e.target.closest('.header-filter-wrap')) setOpenFilterKey(null);
-    };
-    document.addEventListener('mousedown', onOutsideClick);
-    return () => document.removeEventListener('mousedown', onOutsideClick);
-  }, []);
-
-  const fetchTickets = async (targetPage = 1, append = false) => {
-    try {
-      if (!append) setLoading(true);
-      const res = await api.get('/admin/tickets', {
-        params: { page: targetPage, limit: PAGE_SIZE },
-      });
-      const rawData = res.data?.data || [];
-      const allItems = Array.isArray(rawData) ? rawData : [];
-      const hasServerPagination =
-        typeof res.data?.hasMore === 'boolean' || typeof res.data?.total === 'number';
-
-      if (hasServerPagination) {
-        setTickets((prev) => (append ? [...prev, ...allItems] : allItems));
-        setHasMore(Boolean(res.data?.hasMore));
-        setTotalCount(Number(res.data?.total || allItems.length));
-      } else {
-        // Fallback for older backend responses that return full dataset.
-        if (!append) {
-          const firstPage = allItems.slice(0, PAGE_SIZE);
-          setAllTicketCache(allItems);
-          setTickets(firstPage);
-          setHasMore(firstPage.length < allItems.length);
-          setTotalCount(allItems.length);
-        } else {
-          const start = (targetPage - 1) * PAGE_SIZE;
-          const nextPage = allTicketCache.slice(start, start + PAGE_SIZE);
-          setTickets((prev) => [...prev, ...nextPage]);
-          setHasMore(start + nextPage.length < allTicketCache.length);
-          setTotalCount(allTicketCache.length);
-        }
-      }
-
-      setPage(targetPage);
-    } catch (err) {
-      console.error('Error fetching tickets:', err);
-    } finally {
-      setLoading(false);
-      setLoadingMore(false);
-    }
-  };
 
   const fetchEngineers = async () => {
     try {
@@ -256,7 +122,7 @@ export default function AdminTickets() {
       await api.put(`/admin/tickets/${ticketId}/reassign`, {
         engineerId: selectedEngineer,
       });
-      fetchTickets();
+      list.reload();
       setReassigning(null);
       setSelectedEngineer('');
     } catch (err) {
@@ -275,7 +141,7 @@ export default function AdminTickets() {
     setDeleting(ticketId);
     try {
       await api.delete(`/admin/tickets/${ticketId}`);
-      setTickets((prev) => prev.filter((t) => t.TicketID !== ticketId));
+      list.reload();
     } catch (err) {
       notify.error(err?.response?.data?.message || 'Failed to delete ticket');
     } finally {
@@ -283,168 +149,43 @@ export default function AdminTickets() {
     }
   };
 
-  const filtered = tickets.filter((t) => {
-    const idText = String(t.TicketID || '').toLowerCase();
-    const titleText = (t.Title || '').toLowerCase();
-    const companyText = (t.CompanyName || '').toLowerCase();
-    const priorityText = (t.PriorityName || '').toLowerCase();
-    const statusText = (t.StatusName || '').toLowerCase();
-    const createdText = new Date(t.CreatedAt).toLocaleDateString('en-IN').toLowerCase();
-    const assignedText = (t.AssignedToName || '').toLowerCase();
-
-    const matchId = !columnFilters.id || idText.includes(columnFilters.id.toLowerCase().replace('#', ''));
-    const matchTitle = !columnFilters.title || titleText.includes(columnFilters.title.toLowerCase());
-    const matchCompany = !columnFilters.company || companyText === columnFilters.company.toLowerCase();
-    const matchPriority = !columnFilters.priority || priorityText === columnFilters.priority.toLowerCase();
-    const matchStatus = !columnFilters.status || statusText === columnFilters.status.toLowerCase();
-    const matchCreated = !columnFilters.created || createdText.includes(columnFilters.created.toLowerCase());
-    const matchAssigned = !columnFilters.assignedTo || assignedText.includes(columnFilters.assignedTo.toLowerCase());
-
-    return matchId && matchTitle && matchCompany && matchPriority && matchStatus && matchCreated && matchAssigned;
-  });
-
-  const visibleFiltered = filtered;
-
-  // Get unique companies and priorities from tickets
-  const uniqueCompanies = [...new Set(tickets.map(t => t.CompanyName))].sort();
-  const uniquePriorities = ['Critical', 'High', 'Medium', 'Low'];
-  const uniqueStatuses = [...new Set(tickets.map((t) => t.StatusName).filter(Boolean))].sort();
-
-  const handleResetFilters = () => {
-    setColumnFilters({
-      id: '',
-      title: '',
-      company: '',
-      priority: '',
-      status: '',
-      created: '',
-      assignedTo: '',
-    });
-    setOpenFilterKey(null);
-  };
-
-  const HeaderCell = ({ label, keyName, type = 'text', options = [] }) => {
-    const isOpen = openFilterKey === keyName;
-
-    return (
-      <th style={{ position: 'relative' }}>
-        <div className="header-filter-wrap" style={{ position: 'relative', display: 'inline-block' }}>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setOpenFilterKey(isOpen ? null : keyName);
-            }}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'transparent',
-              border: 'none',
-              color: 'inherit',
-              font: 'inherit',
-              fontWeight: 700,
-              cursor: 'pointer',
-              padding: 0,
-            }}
-          >
-            {label}
-            <span style={{ fontSize: 11, opacity: 0.8 }}>▼</span>
-          </button>
-
-          {isOpen && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                left: 0,
-                zIndex: 30,
-                background: '#fff',
-                border: '1px solid #E5E7EB',
-                borderRadius: 10,
-                minWidth: 240,
-                boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
-              }}
-            >
-              {type === 'select' ? (
-                <ProfessionalSelect
-                  value={columnFilters[keyName]}
-                  onChange={(val) => {
-                    setColumnFilters((p) => ({ ...p, [keyName]: val }));
-                    setOpenFilterKey(null);
-                  }}
-                  options={options}
-                  placeholder={`Select ${label}`}
-                />
-              ) : (
-                <input
-                  type="text"
-                  value={columnFilters[keyName]}
-                  onChange={(e) => {
-                    setColumnFilters((p) => ({ ...p, [keyName]: e.target.value }));
-                  }}
-                  placeholder={`Search ${label}...`}
-                  className="admin-form-input"
-                  style={{ width: '100%', padding: '10px 12px', minWidth: 240, border: 'none', borderRadius: 10 }}
-                  autoFocus
-                />
-              )}
-            </div>
-          )}
-        </div>
-      </th>
-    );
-  };
-
   return (
     <div className="admin-page">
-      <div className="admin-page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="admin-page-header">
         <div>
           <h1 className="admin-page-title">All Tickets</h1>
-          <p className="admin-page-sub">Showing {filtered.length} of {totalCount || tickets.length} tickets</p>
+          <p className="admin-page-sub">Showing {tickets.length} of {total} tickets</p>
         </div>
-        <button onClick={handleResetFilters} className="admin-btn" style={{ whiteSpace: 'nowrap' }}>
-          Reset filters
-        </button>
       </div>
 
+      <TicketFilters list={list} staff />
+      <TicketListMessage list={list} />
+
+      {!list.failed && tickets.length > 0 && (
+      <div aria-busy={list.loading} className={list.loading ? 'is-refreshing' : undefined}>
       <div className="admin-table-container admin-desktop-table">
         <table className="admin-table">
           <thead className="admin-table-header">
             <tr>
-              <HeaderCell label="ID" keyName="id" />
-              <HeaderCell label="Title" keyName="title" />
-              <HeaderCell label="Company" keyName="company" type="select" options={uniqueCompanies} />
-              <HeaderCell label="Priority" keyName="priority" type="select" options={uniquePriorities} />
-              <HeaderCell label="Status" keyName="status" type="select" options={uniqueStatuses} />
-              <HeaderCell label="Created" keyName="created" />
-              <HeaderCell label="Assigned To" keyName="assignedTo" />
+              <th>ID</th>
+              <th>Title</th>
+              <th>Company</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Assigned To</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody className="admin-table-body">
-            {loading ? (
-              <tr>
-                <td colSpan="8" style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
-                  Loading tickets...
-                </td>
-              </tr>
-            ) : filtered.length === 0 ? (
-              <tr>
-                <td colSpan="8" style={{ textAlign: 'center', padding: '40px', color: '#9CA3AF' }}>
-                  No tickets found
-                </td>
-              </tr>
-            ) : (
-              visibleFiltered.map((ticket) => (
+            {tickets.map((ticket) => (
                 <tr key={ticket.TicketID}>
                   <td className="ticket-id">#{ticket.TicketID}</td>
                   <td>
                     <button
                       type="button"
                       className="ticket-title"
-                      onClick={() => navigate(`/admin/tickets/${ticket.TicketID}`)}
+                      onClick={() => openTicket(ticket.TicketID)}
                     >
                       {ticket.Title}
                     </button>
@@ -484,19 +225,13 @@ export default function AdminTickets() {
                     </div>
                   </td>
                 </tr>
-              ))
-            )}
+            ))}
           </tbody>
         </table>
       </div>
 
       <div className="admin-mobile-cards">
-        {loading ? (
-          <div style={{ textAlign: 'center', padding: '24px', color: '#9CA3AF' }}>Loading tickets...</div>
-        ) : filtered.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '24px', color: '#9CA3AF' }}>No tickets found</div>
-        ) : (
-          visibleFiltered.map((ticket) => (
+        {tickets.map((ticket) => (
             <div key={`mobile-${ticket.TicketID}`} className="admin-mobile-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ color: '#9CA3AF', fontWeight: 700, fontSize: 12 }}>#{ticket.TicketID}</span>
@@ -527,7 +262,7 @@ export default function AdminTickets() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   className="admin-btn"
-                  onClick={() => navigate(`/admin/tickets/${ticket.TicketID}`)}
+                  onClick={() => openTicket(ticket.TicketID)}
                   style={{ padding: '6px 10px', fontSize: '12px' }}
                 >
                   View
@@ -553,26 +288,10 @@ export default function AdminTickets() {
                 </button>
               </div>
             </div>
-          ))
-        )}
+        ))}
       </div>
-
-      {hasMore && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '14px' }}>
-          <button
-            type="button"
-            onClick={() => {
-              if (loadingMore) return;
-              setLoadingMore(true);
-              fetchTickets(page + 1, true);
-            }}
-            disabled={loadingMore}
-            className="admin-btn admin-btn-ghost"
-            style={{ fontSize: '13px', fontWeight: '600' }}
-          >
-            {loadingMore ? 'Loading...' : 'Load More Tickets'}
-          </button>
-        </div>
+      <LoadMoreTickets list={list} />
+      </div>
       )}
 
       {/* Reassign Modal */}

@@ -151,6 +151,42 @@ a.ui-btn, a.page-back { text-decoration: none; }
 .help-suggestions summary { color: var(--brand); font-weight: 600; cursor: pointer; }
 .help-suggestions .help-body { margin: 10px 0; }
 
+/* ==================== TICKET SEARCH AND FILTERS ==================== */
+.ticket-filters {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.ticket-filter-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.ticket-filter { min-width: 0; font-size: 13px; cursor: pointer; }
+.ticket-filter.is-active { border-color: var(--brand); font-weight: 600; }
+.ticket-quick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ticket-quick {
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.ticket-quick:hover { border-color: var(--brand); color: var(--brand); }
+.ticket-quick.is-active { border-color: var(--brand); background: var(--brand); color: #fff; }
+/* After .ticket-quick, which would show it again */
+.ticket-filter-toggle { display: none; }
+@media (max-width: 768px) {
+  .ticket-filter-toggle { display: inline-block; }
+  .ticket-filter-row:not(.is-open) { display: none; }
+}
+.ticket-list-message { padding: 48px 16px; color: var(--ink-soft); font-size: 14px; text-align: center; }
+.ticket-load-more { display: flex; justify-content: center; margin-top: 14px; }
+.is-refreshing { opacity: 0.6; }
+
 /* ==================== PAGE FRAME ==================== */
 .page-header,
 .admin-page-header,

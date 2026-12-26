@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../services/api';
 import { FRIENDLY_STATUS } from '../../constants/statusConfig';
@@ -11,6 +11,7 @@ import TicketAttachments from '../../components/TicketAttachments';
 export default function PortalTicketDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const listSearch = useLocation().state?.listSearch || '';
   const { user } = useAuth();
 
   const [ticket, setTicket]       = useState(null);
@@ -90,7 +91,7 @@ export default function PortalTicketDetail() {
         <div style={{fontSize:'32px',marginBottom:'12px'}}>❌</div>
         <div style={{fontSize:'16px',fontWeight:'700',color:'#991B1B'}}>{error}</div>
         <button className="portal-btn-secondary" style={{marginTop:'16px'}}
-          onClick={() => navigate('/client/tickets')}>
+          onClick={() => navigate(`/client/tickets${listSearch}`)}>
           Back to My Tickets
         </button>
       </div>
@@ -102,7 +103,7 @@ export default function PortalTicketDetail() {
   return (
     <div className="portal-page">
 
-      <button type="button" className="page-back" onClick={() => navigate('/client/tickets')}>
+      <button type="button" className="page-back" onClick={() => navigate(`/client/tickets${listSearch}`)}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
           stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <polyline points="15 18 9 12 15 6"/>
