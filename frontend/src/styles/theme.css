@@ -654,6 +654,12 @@ tr:hover .ticket-title { color: var(--brand); }
 .ui-notice { margin-bottom: 20px; padding: 12px 16px; border-radius: 8px; background: var(--brand-tint); color: var(--ink); font-size: 14px; }
 .ui-notice.is-warning { background: #FBF0D9; color: #7D5206; }
 
+.confirm-fix { margin: 0; border-color: var(--brand); }
+.confirm-fix h2 label { margin: 0; font-size: inherit; font-weight: inherit; color: inherit; }
+.confirm-fix p { margin: 4px 0 0; color: var(--ink-soft); font-size: 13px; }
+.confirm-fix textarea.ui-input { min-height: 80px; margin-top: 8px; }
+.confirm-fix-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
 .ticket-card.rating { margin: 0; }
 .rating textarea.ui-input { min-height: 72px; }
 .rating-stars { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 12px; }

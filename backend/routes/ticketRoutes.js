@@ -465,6 +465,89 @@ router.put('/:ticketId/status', verifyToken, authorize(['Engineer', 'Manager']),
 );
 
 // ============================================================================
+// POST /api/tickets/:ticketId/answer
+// The client who raised a Resolved ticket says whether it is fixed. Yes closes
+// it; no reopens it, with the reason added as a reply
+// ============================================================================
+router.post('/:ticketId/answer', verifyToken, authorize(['Client']), async (req, res) => {
+  try {
+    const { ticketId } = req.params;
+    const { userId, companyId } = req;
+    const { fixed } = req.body;
+    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+
+    if (typeof fixed !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'Please say whether the problem is fixed' });
+    }
+    if (!fixed && !reason) {
+      return res.status(400).json({ success: false, message: 'Please tell us what is still wrong' });
+    }
+
+    const { recordset: [ticket] } = await db.query(
+      `SELECT Title, AssignedTo, CreatedBy FROM Tickets
+       WHERE TicketID = ? AND CompanyID = ? AND IFNULL(IsDeleted, 0) = 0`,
+      [ticketId, companyId]
+    );
+    if (!ticket) return res.status(404).json({ success: false, message: 'Ticket not found' });
+    if (ticket.CreatedBy !== userId) {
+      return res.status(403).json({ success: false, message: 'Only the person who raised this ticket can answer' });
+    }
+
+    // Only while it is still Resolved, so a double click or an old page changes nothing.
+    // Closing keeps UpdatedAt: reports use it as the time the ticket was solved.
+    const newStatus = fixed ? 'Closed' : 'Reopened';
+    const updated = await db.query(
+      `UPDATE Tickets
+       SET StatusID = (SELECT StatusID FROM Status WHERE Name = ?),
+           ReopenToken = NULL, ReopenTokenExp = NULL,
+           ${fixed ? 'UpdatedAt = UpdatedAt' : 'IsOverdue = 0, UpdatedAt = NOW()'}
+       WHERE TicketID = ? AND StatusID = (SELECT StatusID FROM Status WHERE Name = 'Resolved')`,
+      [newStatus, ticketId]
+    );
+    if (updated[0].affectedRows === 0) {
+      return res.status(409).json({ success: false, message: 'This ticket has changed. Please look at it again.' });
+    }
+
+    if (!fixed) {
+      await db.query(
+        `INSERT INTO TicketComments (TicketID, UserID, CommentText, IsInternal, CreatedAt, UpdatedAt)
+         VALUES (?, ?, ?, 0, NOW(), NOW())`,
+        [ticketId, userId, reason]
+      );
+    }
+    await db.query(
+      'INSERT INTO AuditLogs (TicketID, UserId, Action, OldValue, NewValue) VALUES (?, ?, ?, ?, ?)',
+      [ticketId, userId, fixed ? 'Client confirmed resolution' : 'Ticket reopened by client', 'Resolved', newStatus]
+    );
+
+    const { recordset: managers } = await db.query(
+      "SELECT UserID FROM Users WHERE Role = 'Manager' AND IFNULL(IsDeleted, 0) = 0"
+    );
+    // A reopened ticket needs work again, so managers hear about it too
+    const recipients = new Set([ticket.AssignedTo, ...(fixed ? [] : managers.map((user) => user.UserID))]);
+    for (const recipientId of recipients) {
+      await createNotification({
+        userId: recipientId,
+        ticketId,
+        type: 'status_changed',
+        title: fixed ? 'Client Confirmed the Fix' : 'Ticket Reopened by Client',
+        message: fixed ? `Ticket closed: ${ticket.Title}` : `${ticket.Title}. Still wrong: ${reason.slice(0, 200)}`,
+      });
+    }
+
+    if (!fixed) {
+      const { notifyTicketReopened } = require('../services/notificationService');
+      notifyTicketReopened(ticketId).catch((err) => console.error('Reopened email failed:', err.message));
+    }
+
+    res.json({ success: true, data: { status: newStatus } });
+  } catch (err) {
+    console.error('Answer ticket error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// ============================================================================
 // ROUTE 4: PUT /api/tickets/:ticketId/assign
 // Assign ticket to engineer (Admin only)
 // ============================================================================

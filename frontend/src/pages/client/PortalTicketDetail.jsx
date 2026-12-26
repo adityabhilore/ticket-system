@@ -7,6 +7,7 @@ import { getSla } from '../../utils/sla';
 import { formatDate, formatProduct, splitIssueType } from '../../utils/ticketText';
 import { PriorityLabel, SlaMeter, StatusTracker } from '../../components/ui/TicketLabels';
 import { BackButton, TicketDetailsList, TicketProblem } from '../../components/ui/TicketPageParts';
+import ConfirmFix from '../../components/ConfirmFix';
 import CSATRating from '../../components/CSATRating';
 import TicketAttachments from '../../components/TicketAttachments';
 import TicketConversation from '../../components/TicketConversation';
@@ -47,6 +48,9 @@ function TicketPage({ id }) {
   if (!ticket) return <div className="ticket-list-message">Loading ticket...</div>;
 
   const engineer = ticket.AssignedToName;
+  const currentUserId = Number(user?.userId || user?.UserID || user?.id);
+  // First ask whether it is fixed. The rating comes after that, once the ticket is closed.
+  const askIfFixed = status === 'Resolved' && ticket.CreatedByID === currentUserId;
 
   return (
     <div className="portal-page ticket-page">
@@ -81,11 +85,12 @@ function TicketPage({ id }) {
 
       <div className="split-layout">
         <div className="ticket-main">
-          {canRate && <CSATRating ticketId={ticket.TicketID} onSuccess={() => setCanRate(false)} />}
+          {askIfFixed && <ConfirmFix ticketId={ticket.TicketID} onAnswered={load} />}
+          {canRate && !askIfFixed && <CSATRating ticketId={ticket.TicketID} onSuccess={() => setCanRate(false)} />}
           <TicketConversation
             ticket={ticket}
             comments={comments}
-            currentUserId={Number(user?.userId || user?.UserID || user?.id)}
+            currentUserId={currentUserId}
             isStaff={false}
             onSent={load}
           />

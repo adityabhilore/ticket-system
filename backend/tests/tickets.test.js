@@ -89,6 +89,45 @@ test('the Client who raised a ticket is told about replies and status changes, n
   assert.deepEqual(await received(), ['commented: New Comment', 'status_changed: Ticket On Hold']);
 });
 
+test('the Client who raised a resolved ticket can close or reopen it', async () => {
+  const id = TICKETS.alpha;
+  const answer = (as, body) =>
+    app.request('POST', `/api/tickets/${id}/answer`, { token: app.tokens[as], body });
+  const read = async () => (await app.query('SELECT StatusID, UpdatedAt FROM Tickets WHERE TicketID = ?', [id]))[0];
+  const told = async () => (await app.query(
+    "SELECT UserID FROM Notifications WHERE Type = 'status_changed' ORDER BY UserID"
+  )).map((row) => row.UserID);
+  const resolve = async () => {
+    await app.query("UPDATE Tickets SET StatusID = ?, UpdatedAt = '2026-01-01 10:00:00' WHERE TicketID = ?", [STATUS.RESOLVED, id]);
+    await app.query('DELETE FROM Notifications');
+  };
+
+  await app.query('UPDATE Tickets SET StatusID = ? WHERE TicketID = ?', [STATUS.IN_PROGRESS, id]);
+  assert.equal((await answer('client', { fixed: true })).status, 409);
+
+  await resolve();
+  const solvedAt = (await read()).UpdatedAt;
+  assert.equal((await answer('betaClient', { fixed: true })).status, 404);
+  assert.equal((await answer('taggedClient', { fixed: true })).status, 403); // a colleague
+  assert.equal((await answer('engineer', { fixed: true })).status, 403);
+  assert.equal((await answer('client', {})).status, 400);
+  assert.equal((await answer('client', { fixed: false, reason: ' ' })).status, 400);
+  assert.equal((await read()).StatusID, STATUS.RESOLVED);
+
+  assert.equal((await answer('client', { fixed: true })).status, 200);
+  assert.equal((await read()).StatusID, STATUS.CLOSED);
+  assert.deepEqual((await read()).UpdatedAt, solvedAt); // reports use it as the time it was solved
+  assert.deepEqual(await told(), [USERS.engineer.id]);
+
+  await resolve();
+  const answers = await Promise.all([1, 2].map(() => answer('client', { fixed: false, reason: 'Still broken' })));
+  assert.deepEqual(answers.map((res) => res.status).sort(), [200, 409]); // a double click counts once
+  assert.equal((await read()).StatusID, STATUS.REOPENED);
+  assert.deepEqual(await told(), [USERS.manager.id, USERS.engineer.id]);
+  const { comments } = (await getTicket('engineer', id)).body.data;
+  assert.equal(comments.filter((comment) => comment.Content === 'Still broken').length, 1);
+});
+
 test('a new ticket gets the SLA deadline of its priority', async () => {
   for (const priority of await app.query('SELECT PriorityID, Name, SLAHours FROM Priority')) {
     const res = await app.request('POST', '/api/tickets', {
