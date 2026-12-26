@@ -7,7 +7,7 @@ import useLoad from '../../hooks/useLoad';
 import Field from '../../components/ui/Field';
 import { notify } from '../../components/ui/Feedback';
 import { BackButton, TicketProblem } from '../../components/ui/TicketPageParts';
-import { EMAIL } from './AdminUserForm';
+import { EMAIL } from '../../utils/validation';
 
 /** Edits the company in the address. */
 export function AdminEditCompany() {

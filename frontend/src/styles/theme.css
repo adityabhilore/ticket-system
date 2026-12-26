@@ -299,7 +299,6 @@ a.ui-btn, a.page-back { text-decoration: none; }
 .admin-btn-primary,
 .admin-btn-reassign,
 .btn-primary,
-.login-btn,
 .portal-btn-primary {
   border-color: var(--brand);
   background: var(--brand);
@@ -310,7 +309,6 @@ a.ui-btn, a.page-back { text-decoration: none; }
 .admin-btn-primary:hover:not(:disabled),
 .admin-btn-reassign:hover:not(:disabled),
 .btn-primary:hover:not(:disabled),
-.login-btn:hover:not(:disabled),
 .portal-btn-primary:hover:not(:disabled) {
   border-color: var(--brand-dark);
   background: var(--brand-dark);
@@ -610,11 +608,8 @@ tr:hover .ticket-title { color: var(--brand); }
 .admin-nav-item,
 .sidebar-nav-item { color: rgba(255, 255, 255, 0.74); }
 .admin-brand-logo,
-.sidebar-brand-logo,
-.login-logo-badge { background: var(--brand); }
+.sidebar-brand-logo { background: var(--brand); }
 
-.login-page { background: var(--page); }
-.login-card { border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(27, 31, 51, 0.08); }
 
 /* ==================== TWO-COLUMN PAGES ==================== */
 .split-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }

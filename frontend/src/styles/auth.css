@@ -1,0 +1,167 @@
+/* ==================== SIGN IN: A PAPER TICKET ====================
+   The form is the ticket, the marigold part is its stub. Both are cut along the
+   same perforated line, so the stub can tear off after signing in. */
+.auth-page {
+  --stock: #F7B733;      /* marigold ticket paper */
+  --stock-ink: #1E1B4B;
+  --notch: 18px;         /* half circle at both ends of the tear line */
+  --hole: 4px;
+  --step: 16px;          /* distance between the holes */
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 32px 20px;
+  overflow: hidden;
+  background: #1E1B4B;
+}
+.auth-ticket { display: flex; width: min(980px, 100%); min-height: 560px; }
+
+.auth-main,
+.auth-stub { box-sizing: border-box; mask-composite: intersect; }
+.auth-main {
+  flex: 1 1 54%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 44px 56px;
+  border-radius: 14px 0 0 14px;
+  background: #fff;
+  mask-image:
+    radial-gradient(circle var(--notch) at 100% 0, transparent 97%, #000),
+    radial-gradient(circle var(--notch) at 100% 100%, transparent 97%, #000),
+    radial-gradient(circle var(--hole) at 100% 50%, transparent 92%, #000);
+  mask-size: 100% 100%, 100% 100%, 100% var(--step);
+}
+.auth-stub {
+  flex: 1 1 46%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 44px 40px 48px 48px;
+  border-radius: 0 14px 14px 0;
+  background: var(--stock);
+  color: var(--stock-ink);
+  mask-image:
+    radial-gradient(circle var(--notch) at 0 0, transparent 97%, #000),
+    radial-gradient(circle var(--notch) at 0 100%, transparent 97%, #000),
+    radial-gradient(circle var(--hole) at 0 50%, transparent 92%, #000);
+  mask-size: 100% 100%, 100% 100%, 100% var(--step);
+}
+
+/* ---------- The form ---------- */
+.auth-brand { display: flex; align-items: center; gap: 8px; margin-bottom: 36px; color: var(--brand); font-size: 17px; font-weight: 700; }
+.auth-main h1 { margin: 0; color: var(--ink); font-size: 30px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+.auth-sub { margin: 6px 0 26px; color: var(--ink-soft); font-size: 15px; }
+.auth-form { display: grid; gap: 18px; }
+.auth-form .ui-input { padding: 12px 14px; font-size: 16px; }
+.auth-form .ui-btn { margin-top: 4px; padding: 13px 16px; font-size: 15px; }
+.auth-password { position: relative; }
+.auth-password > .auth-link { position: absolute; top: 0; right: 0; min-height: 0; padding: 0 2px; }
+.auth-link { border: 0; background: none; color: var(--brand); font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.auth-link:hover { text-decoration: underline; }
+.auth-failure,
+.auth-done { margin: 0; padding: 11px 14px; border-radius: 7px; background: #FCE5E3; color: var(--alert-dark); font-size: 14px; }
+.auth-done { background: #DDF3E6; color: #17663D; }
+.auth-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin: 24px 0 0; color: var(--ink-soft); font-size: 14px; }
+
+/* ---------- The stub ---------- */
+.auth-headline {
+  margin: 0;
+  color: inherit;
+  font-family: 'IBM Plex Sans Condensed', var(--font);
+  font-size: clamp(44px, 5.6vw, 62px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+.auth-headline span { display: block; }
+.auth-story { position: relative; }
+.auth-story-title { margin: 0 0 14px; color: inherit; font-size: 16px; font-weight: 700; }
+.auth-story ol { margin: 0; padding: 0; list-style: none; }
+.auth-story li { position: relative; padding: 0 0 14px 24px; font-size: 14px; line-height: 20px; }
+.auth-story li:last-child { padding-bottom: 0; }
+.auth-story li::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--stock-ink);
+}
+.auth-story li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 19px;
+  bottom: -1px;
+  left: 4px;
+  width: 2px;
+  background: var(--stock-ink);
+  transform-origin: top;
+}
+.auth-story time { display: inline-block; width: 46px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.auth-stamp {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 26px);
+  padding: 8px 20px 10px;
+  border: 5px solid #A3201A;
+  border-radius: 10px;
+  color: #A3201A;
+  font-family: 'IBM Plex Sans Condensed', var(--font);
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1;
+  transform: rotate(-9deg);
+}
+
+/* The story plays once: a step at a time, then the stamp comes down */
+.auth-story li { animation: auth-step 0.35s 0.5s both; }
+.auth-story li:nth-child(2) { animation-delay: 1.15s; }
+.auth-story li:nth-child(3) { animation-delay: 1.8s; }
+.auth-story li::after { animation: auth-line 0.45s 0.8s both; }
+.auth-story li:nth-child(2)::after { animation-delay: 1.45s; }
+.auth-stamp { animation: auth-stamp 0.22s 2.45s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+@keyframes auth-step { from { opacity: 0.25; } }
+@keyframes auth-line { from { transform: scaleY(0); } }
+@keyframes auth-stamp { from { opacity: 0; transform: rotate(-3deg) scale(2.2); } }
+
+/* Signed in: the stub tears off from the top */
+.is-torn .auth-stub { transform-origin: 0 100%; animation: auth-tear 0.55s cubic-bezier(0.5, 0, 0.8, 0.4) both; }
+@keyframes auth-tear {
+  30% { transform: rotate(4deg); }
+  to { opacity: 0; transform: translate(160px, 90px) rotate(20deg); }
+}
+
+@media (max-width: 860px) {
+  /* The stub becomes the top of the ticket, short enough to leave the form in view */
+  .auth-page { padding: 20px 14px; }
+  .auth-ticket { flex-direction: column; width: min(480px, 100%); min-height: 0; }
+  .auth-main { flex: none; padding: 30px 24px 28px; border-radius: 0 0 14px 14px;
+    mask-image:
+      radial-gradient(circle var(--notch) at 0 0, transparent 97%, #000),
+      radial-gradient(circle var(--notch) at 100% 0, transparent 97%, #000),
+      radial-gradient(circle var(--hole) at 50% 0, transparent 92%, #000);
+    mask-size: 100% 100%, 100% 100%, var(--step) 100%;
+  }
+  .auth-stub { flex: none; order: -1; padding: 24px 24px 28px; border-radius: 14px 14px 0 0;
+    mask-image:
+      radial-gradient(circle var(--notch) at 0 100%, transparent 97%, #000),
+      radial-gradient(circle var(--notch) at 100% 100%, transparent 97%, #000),
+      radial-gradient(circle var(--hole) at 50% 100%, transparent 92%, #000);
+    mask-size: 100% 100%, 100% 100%, var(--step) 100%;
+  }
+  .auth-headline { font-size: clamp(30px, 9.4vw, 42px); }
+  .auth-story { display: none; }
+  .auth-brand { margin-bottom: 20px; }
+  .auth-main h1 { font-size: 26px; }
+  .auth-sub { margin-bottom: 20px; }
+}
+@media (max-width: 600px) {
+  .auth-page { place-items: start center; } /* room for the keyboard */
+}
