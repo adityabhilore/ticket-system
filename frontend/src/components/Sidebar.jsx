@@ -5,6 +5,11 @@ import './Sidebar.css';
 
 // SVG Icons as inline components
 const Icons = {
+  help: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" />
+    </svg>
+  ),
   dashboard: (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
       <path d="M3 13h2v8H3v-8zm4-8h2v16H7V5zm4-2h2v18h-2V3zm4 4h2v14h-2V7zm4-2h2v16h-2V5z" />
@@ -154,6 +159,15 @@ export default function Sidebar({ user, onLogout, mobileOpen = false, setMobileO
             <span>CSAT</span>
           </NavLink>
         ) : null}
+
+        <NavLink
+          to="/help"
+          className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}
+          onClick={closeMobileMenu}
+        >
+          {Icons.help}
+          <span>Help Articles</span>
+        </NavLink>
 
         <NavLink
           to="/messages"

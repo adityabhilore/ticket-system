@@ -5,6 +5,8 @@ import api from '../../services/api';
 import useResponseTimes from '../../hooks/useResponseTimes';
 import { PRIORITY_COLORS } from '../../constants/statusConfig';
 import FilePicker from '../../components/ui/FilePicker';
+import ArticleSuggestions from '../../components/ArticleSuggestions';
+import { notify } from '../../components/ui/Feedback';
 import { uploadAttachments } from '../../services/attachmentService';
 
 const PRIORITIES = [
@@ -123,6 +125,12 @@ export default function PortalNewTicket() {
   const tipsTitle = selectedCat?.name || 'Custom Issue Type';
   const tipsList = selectedCat?.tips || ['Describe impact clearly', 'Mention where issue occurs', 'Add expected vs actual behavior'];
   const readyToSubmit = form.title?.length >= 5 && form.description?.length >= 10;
+
+  const handleSolved = () => {
+    localStorage.removeItem('newTicketDraft');
+    notify.success('Glad that helped. No ticket was created.');
+    navigate('/client');
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -357,6 +365,8 @@ export default function PortalNewTicket() {
                 </span>
               </div>
             </div>
+
+            <ArticleSuggestions text={form.title || ''} onSolved={handleSolved} />
 
             {/* Quick issues */}
             <div style={{marginBottom:'20px',padding:'12px',background:'#F8FAFC',

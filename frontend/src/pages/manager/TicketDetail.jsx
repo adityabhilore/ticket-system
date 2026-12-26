@@ -166,6 +166,21 @@ export default function TicketDetail() {
   );
 
   const isClosed = ticket?.StatusName === 'Closed';
+  const isSolved = isClosed || ticket?.StatusName === 'Resolved';
+  const isStaff = isAdmin || isManager || isEngineer;
+
+  // Starts an article from the problem and the last public reply by staff.
+  function handleWriteArticle() {
+    const problem = (ticket.Description || '').replace(/^\[Issue Type: .*\]\s*/, '');
+    const answer = comments.filter(c => !c.IsInternal && c.UserRole !== 'Client').pop();
+    navigate(isAdmin ? '/admin/help/new' : '/help/new', {
+      state: {
+        ticketId: ticket.TicketID,
+        title: ticket.Title.slice(0, 200),
+        body: `Problem\n${problem}\n\nSolution\n${answer?.Content || ''}`,
+      },
+    });
+  }
 
   return (
     <div className="portal-page">
@@ -223,6 +238,12 @@ export default function TicketDetail() {
           >
             Activity log ({auditLogs.length})
           </button>
+          {isStaff && isSolved && (
+            <button type="button" className="ui-btn" style={{ marginLeft: '8px' }}
+              onClick={handleWriteArticle}>
+              Write help article
+            </button>
+          )}
         </div>
 
         {/* Assign buttons for Manager */}
