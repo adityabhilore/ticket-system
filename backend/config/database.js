@@ -8,8 +8,8 @@ dotenv.config({ path: path.join(__dirname, '..', '.env') });
 const host = process.env.DB_HOST || 'localhost';
 const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(host);
 
-// MySQL pool configuration
-const poolConfig = {
+// MySQL connection settings
+const connectionConfig = {
   host,
   // MySQL 8 logins (caching_sha2_password) need the server's public key.
   // Fetching it without TLS is only safe when the database is on this machine.
@@ -19,6 +19,10 @@ const poolConfig = {
   database: process.env.DB_DATABASE || '+',
   port: parseInt(process.env.DB_PORT) || 3306,
   charset: 'utf8mb4',
+};
+
+const poolConfig = {
+  ...connectionConfig,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
@@ -108,6 +112,7 @@ const closeConnection = async () => {
 };
 
 module.exports = {
+  connectionConfig,
   getPool,
   query,
   queryOne,

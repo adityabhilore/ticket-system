@@ -1,9 +1,9 @@
 /**
  * Starts the real server against a temporary database.
  *
- * The database is created with the table structure of the one in backend/.env,
- * filled with made-up users and tickets, and dropped afterwards. Nothing in the
- * original database changes, and outgoing email is disabled.
+ * The database is created from setup/schema.sql, filled with made-up users and
+ * tickets, and dropped afterwards. The database in backend/.env is not used, and
+ * outgoing email is disabled.
  */
 const { spawn } = require('child_process');
 const crypto = require('crypto');
@@ -12,12 +12,12 @@ const net = require('net');
 const path = require('path');
 const mysql = require('mysql2/promise');
 const { hashPassword } = require('../../utils/auth');
+const { createTables } = require('../../setup/setupDatabase');
 
 const BACKEND_DIR = path.join(__dirname, '..', '..');
 const CHAT_DIR = path.join(BACKEND_DIR, 'uploads', 'chat');
 const TICKET_FILES_DIR = path.join(BACKEND_DIR, 'uploads', 'tickets');
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1'];
-const LOOKUP_TABLES = ['status', 'priority', 'emailtemplates'];
 
 const PASSWORD = 'test-password-1';
 const STATUS = { OPEN: 1, IN_PROGRESS: 2, ON_HOLD: 3, RESOLVED: 4, CLOSED: 5, REOPENED: 6 };
@@ -45,22 +45,10 @@ const getFreePort = () =>
     });
   });
 
-const createDatabase = async (db, name, source) => {
+const createDatabase = async (db, name) => {
   await db.query('CREATE DATABASE ??', [name]);
-  const [tables] = await db.query(
-    `SELECT table_name AS name FROM information_schema.tables
-     WHERE table_schema = ? AND table_type = 'BASE TABLE'`,
-    [source]
-  );
-  if (tables.length === 0) throw new Error(`No tables found in database "${source}"`);
-
-  for (const table of tables) {
-    await db.query('CREATE TABLE ??.?? LIKE ??.??', [name, table.name, source, table.name]);
-    if (LOOKUP_TABLES.includes(table.name.toLowerCase())) {
-      await db.query('INSERT INTO ??.?? SELECT * FROM ??.??', [name, table.name, source, table.name]);
-    }
-  }
   await db.query('USE ??', [name]);
+  await createTables(db);
 };
 
 const seed = async (db) => {
@@ -95,7 +83,7 @@ const seed = async (db) => {
 
 const startTestApp = async () => {
   require('dotenv').config({ path: path.join(BACKEND_DIR, '.env') });
-  const { DB_HOST = 'localhost', DB_USER, DB_PASSWORD, DB_DATABASE, DB_PORT } = process.env;
+  const { DB_HOST = 'localhost', DB_USER, DB_PASSWORD, DB_PORT } = process.env;
 
   if (!LOCAL_HOSTS.includes(DB_HOST)) {
     throw new Error(`Tests only run against a local MySQL, but DB_HOST is "${DB_HOST}"`);
@@ -108,6 +96,7 @@ const startTestApp = async () => {
     user: DB_USER,
     password: DB_PASSWORD,
     allowPublicKeyRetrieval: true, // local MySQL only, checked above
+    multipleStatements: true, // schema.sql
   });
 
   let server;
@@ -133,7 +122,7 @@ const startTestApp = async () => {
   };
 
   try {
-    await createDatabase(db, dbName, DB_DATABASE).finally(async () => {
+    await createDatabase(db, dbName).finally(async () => {
       const [found] = await db.query(
         'SELECT 1 FROM information_schema.schemata WHERE schema_name = ?',
         [dbName]

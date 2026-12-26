@@ -4,25 +4,9 @@
  *
  * Usage (from backend/): node scripts/reset-password.js user@example.com
  */
-const readline = require('readline');
 const { hashPassword } = require('../utils/auth');
+const { askNewPassword } = require('../utils/prompt');
 const { query, queryOne, closeConnection } = require('../config/database');
-
-const askHidden = (prompt) =>
-  new Promise((resolve) => {
-    const rl = readline.createInterface({
-      input: process.stdin,
-      output: process.stdout,
-      terminal: true,
-    });
-    rl.question(prompt, (answer) => {
-      rl.close();
-      process.stdout.write('\n');
-      resolve(answer);
-    });
-    // Suppress echo of typed characters (prompt is already printed)
-    rl._writeToOutput = () => {};
-  });
 
 async function main() {
   const email = process.argv[2];
@@ -38,11 +22,7 @@ async function main() {
   console.log(`Account: ${user.Name} <${user.Email}>, role ${user.Role}, UserID ${user.UserID}`);
   if (Number(user.IsDeleted)) console.log('Warning: this account is marked as deleted.');
 
-  const password = await askHidden('New password (min 8 characters, hidden): ');
-  if (password.length < 8) throw new Error('Password must be at least 8 characters.');
-  const confirm = await askHidden('Repeat new password: ');
-  if (password !== confirm) throw new Error('Passwords do not match.');
-
+  const password = await askNewPassword();
   const hash = await hashPassword(password);
   const result = await query('UPDATE Users SET PasswordHash = ? WHERE UserID = ?', [
     hash,
