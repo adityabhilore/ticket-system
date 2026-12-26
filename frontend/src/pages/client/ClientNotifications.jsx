@@ -112,7 +112,7 @@ export default function ClientNotifications() {
       }
 
       if (notif.TicketID) {
-        navigate(`/tickets/${notif.TicketID}`);
+        navigate(`/client/tickets/${notif.TicketID}`);
       }
     } catch (err) {
       console.error('Failed to open notification:', err);
@@ -163,7 +163,7 @@ export default function ClientNotifications() {
   };
 
   const handleEmailTicketClick = (ticketId) => {
-    navigate(`/tickets/${ticketId}`);
+    navigate(`/client/tickets/${ticketId}`);
   };
 
   const filteredNotifications = notifications.filter((notif) => {

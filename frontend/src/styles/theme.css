@@ -647,6 +647,23 @@ tr:hover .ticket-title { color: var(--brand); }
 .ticket-side .ui-file { flex-wrap: wrap; }
 .ticket-side .ui-file-name { flex-basis: 60%; }
 
+.ticket-progress { margin-bottom: 20px; }
+.ticket-progress p { margin: 14px 0 0; color: var(--ink); font-size: 14px; }
+.ticket-progress .ui-sla { margin-top: 16px; }
+
+.ui-notice { margin-bottom: 20px; padding: 12px 16px; border-radius: 8px; background: var(--brand-tint); color: var(--ink); font-size: 14px; }
+.ui-notice.is-warning { background: #FBF0D9; color: #7D5206; }
+
+.ticket-card.rating { margin: 0; }
+.rating textarea.ui-input { min-height: 72px; }
+.rating-stars { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 12px; }
+.rating-stars label { position: relative; border-radius: 6px; color: #C3C8D6; font-size: 32px; line-height: 1.1; cursor: pointer; }
+.rating-stars label.is-on { color: #D98B0B; }
+.rating-stars label:focus-within { outline: 2px solid var(--brand); }
+.rating-stars input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.rating-label { margin-left: 8px; color: var(--ink-soft); font-size: 13px; }
+.rating .ui-btn { margin-top: 10px; }
+
 .conversation-header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
 .conversation-list { display: grid; gap: 12px; margin: 12px 0 20px; padding: 0; list-style: none; }
 .conversation-message { min-width: 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; }
@@ -699,6 +716,31 @@ tr:hover .ticket-title { color: var(--brand); }
   .ticket-side { display: contents; }
   .ticket-state { order: -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ==================== RAISE A TICKET ==================== */
+.field-label { display: block; margin: 0 0 6px; padding: 0; color: var(--ink); font-size: 14px; font-weight: 600; }
+.field-label span { color: var(--ink-soft); font-weight: 400; }
+.field-hint { margin: 0 0 8px; color: var(--ink-soft); font-size: 13px; }
+.field-error { margin: 6px 0 0; color: var(--alert); font-size: 13px; font-weight: 500; }
+.ui-input.is-wrong { border-color: var(--alert); }
+
+.ticket-form { display: grid; gap: 22px; padding: 24px; }
+.ticket-form > * { min-width: 0; }
+.ticket-form > :empty { display: none; }
+.ticket-form .ui-notice, .ticket-form .help-suggestions { margin-bottom: 0; }
+.ticket-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+.ticket-form-common { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; color: var(--ink-soft); font-size: 13px; }
+.ticket-form-common .ticket-quick { padding: 4px 12px; }
+.ticket-priorities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
+.ticket-priorities label { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.ticket-priorities label:hover { border-color: #A9AEC0; }
+.ticket-priorities label.is-selected { border-color: var(--brand); background: var(--brand-tint); }
+.ticket-priorities input { margin: 3px 0 0; accent-color: var(--brand); }
+.ticket-priority-text, .ticket-priority-time { display: block; margin-top: 2px; color: var(--ink); font-size: 13px; font-weight: 400; }
+.ticket-priority-time { color: var(--ink-soft); }
+.ticket-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 18px; border-top: 1px solid var(--line-soft); }
+.ticket-next { margin: 12px 0 0; padding-left: 18px; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+.ticket-next li + li { margin-top: 8px; }
 
 /* ==================== PHONES ==================== */
 @media (max-width: 768px) {

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { notify } from './ui/Feedback';
+import { splitIssueType } from '../utils/ticketText';
 
 const DAY = 864e5;
 
@@ -73,7 +74,8 @@ export default function TicketConversation({ ticket, comments, currentUserId, is
 
   const hint = isNote
     ? 'Only your team can see this note.'
-    : isStaff ? 'The client will see this reply.' : '';
+    : isStaff ? 'The client will see this reply.'
+      : ticket.StatusName === 'Resolved' ? 'Still not fixed? Reply here to tell our team.' : '';
 
   return (
     <section className="ticket-card conversation" aria-label="Conversation">
@@ -86,7 +88,7 @@ export default function TicketConversation({ ticket, comments, currentUserId, is
 
       <ol className="conversation-list">
         <Message name={ticket.CreatedByName} label="raised this ticket" time={ticket.CreatedAt} kind="opening">
-          {ticket.Description || 'No description provided.'}
+          {splitIssueType(ticket.Description).text || 'No description provided.'}
         </Message>
         {comments.map((comment, index) => {
           const isMe = Number(comment.UserID) === currentUserId;
