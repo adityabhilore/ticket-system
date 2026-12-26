@@ -137,28 +137,7 @@ cd ../frontend
 npm install
 ```
 
-### 3. Create the database
-
-> **The database structure is not in this repository.** `.sql` files and the `database/` folder are ignored by Git, so you need a copy from someone who already has the system running.
-
-**The person who has the database** exports the empty tables, plus the statuses, priorities and email templates. These files contain no tickets or users.
-
-```bash
-mysqldump -u root -p --no-data --result-file=schema.sql TicketingSystem
-mysqldump -u root -p --no-create-info --result-file=lookup-data.sql TicketingSystem Status Priority EmailTemplates
-```
-
-**You** create a database and load both files:
-
-```bash
-mysql -u root -p -e "CREATE DATABASE TicketingSystem CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-mysql -u root -p TicketingSystem -e "source schema.sql"
-mysql -u root -p TicketingSystem -e "source lookup-data.sql"
-```
-
-The code writes table names with capital letters, such as `Tickets`. On Linux, MySQL treats `Tickets` and `tickets` as different tables, so set `lower_case_table_names=1` when you first install MySQL there. It cannot be changed later. Windows needs no change.
-
-### 4. Add your settings
+### 3. Add your settings
 
 Copy the example file and fill in your own values:
 
@@ -171,9 +150,23 @@ At minimum, set `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` and `JWT_SECRET`. All se
 
 The frontend needs no settings on your own computer. It uses `http://localhost:5000/api` by default.
 
+### 4. Create the database
+
+Run this from `backend/`:
+
+```bash
+node scripts/setup-database.js
+```
+
+It creates the database if it does not exist, adds all tables, and asks for your company and the first Admin. The password is not shown while you type it. If the database already has users, the script changes nothing.
+
+Then log in as the Admin and create the other users and companies on the Admin pages.
+
+All tables are in `backend/setup/schema.sql`. Table names have the same capital letters as in the code, because MySQL on Linux needs that.
+
 ### 5. Update an older database
 
-Skip this if you just loaded a fresh copy. Otherwise, run these from `backend/`. Each one is safe to run more than once.
+Skip this if you just made a new database. Otherwise, run these from `backend/`. Each one is safe to run more than once.
 
 ```bash
 node migrations/add-password-resets.js
@@ -184,27 +177,7 @@ node migrations/add-reopened-at.js
 node migrations/allow-logs-without-ticket.js
 ```
 
-### 6. Create the first Admin
-
-On a new database, add a company and an Admin in MySQL:
-
-```sql
-INSERT INTO Companies (Name, Email, Status)
-VALUES ('My Company', 'office@example.com', 'Active');
-
-INSERT INTO Users (Name, Email, PasswordHash, CompanyID, Role)
-VALUES ('Admin', 'admin@example.com', 'not-set', LAST_INSERT_ID(), 'Admin');
-```
-
-Then choose the password. Run this from `backend/`; it asks for the password without showing it:
-
-```bash
-node scripts/reset-password.js admin@example.com
-```
-
-After that, log in and create the other users and companies on the Admin pages.
-
-### 7. Start the app
+### 6. Start the app
 
 Use two terminals:
 
@@ -286,12 +259,9 @@ The inbox is then checked every 30 seconds:
 ```bash
 cd backend
 npm test
-node --test tests/reports.test.js
 ```
 
-`npm test` does not include `reports.test.js`, so run it as shown.
-
-The tests need a local MySQL set up in `backend/.env`, with a user that can create databases. They copy the table structure into a temporary database, use made-up data, and delete the database afterwards. Your own data is not changed and no emails are sent.
+The tests need a local MySQL set up in `backend/.env`, with a user that can create databases. They build a temporary database from `backend/setup/schema.sql`, use made-up data, and delete the database afterwards. Your own data is not changed and no emails are sent.
 
 > Do not run `node --test` on its own. It also runs the old `test-*.js` scripts in `backend/`, which use your real database.
 
@@ -317,7 +287,8 @@ ticket-system/
 │   ├── middleware/        Login checks, roles, validation, rate limits
 │   ├── jobs/              SLA check, every 5 minutes
 │   ├── migrations/        Database changes, safe to run again
-│   ├── scripts/           Tools such as reset-password.js
+│   ├── setup/             All tables for a new database (schema.sql)
+│   ├── scripts/           Tools such as setup-database.js and reset-password.js
 │   ├── tests/             Automated tests
 │   ├── assets/fonts/      Font for PDF reports, with Hindi and Marathi letters
 │   └── uploads/           Ticket and chat files (not in Git)
@@ -469,7 +440,7 @@ Before putting the app online:
 - [ ] Set `FRONTEND_URL` and `BACKEND_URL` to the real addresses
 - [ ] Set `REACT_APP_API_URL` in `frontend/.env.production`, then run `npm run build`
 - [ ] Set up the host to open `index.html` for every frontend address, so refreshing a page works
-- [ ] Run the migrations on the live database
+- [ ] Create the live database with `node scripts/setup-database.js`, or run the migrations if you move an existing one
 - [ ] Keep `backend/uploads/` on storage that survives a restart or new release, or uploaded files will be lost
 - [ ] Use HTTPS, and a host that allows WebSocket connections
 - [ ] Limit which websites can call the API: `cors()` in `backend/server.js` and `cors` in `backend/services/realtime.js` allow all of them now
@@ -483,7 +454,7 @@ Before putting the app online:
 |---|---|
 | `Missing DB_USER or DB_PASSWORD` | Create `backend/.env` and fill in the database values |
 | `Access denied for user` | The MySQL user or password in `backend/.env` is wrong |
-| `Table ... doesn't exist` or `Unknown column` | Run the [migrations](#5-update-an-older-database). On Linux, also check `lower_case_table_names` |
+| `Table ... doesn't exist` or `Unknown column` | Run the [migrations](#5-update-an-older-database) |
 | `Port 5000 is already in use` | Another copy is running. The backend moves to 5001, but the frontend still calls 5000. Stop the other copy and restart |
 | The frontend cannot reach the backend | Check that http://localhost:5000/api/health opens, and check `REACT_APP_API_URL` |
 | A new feature does not work after `git pull` | Run `npm install` in both folders, run the migrations, and restart the backend |
@@ -498,7 +469,7 @@ Before putting the app online:
 4. Run the [tests](#running-the-tests) and check that the frontend builds
 5. Commit, push the branch and open a pull request
 
-Database changes need a script in `backend/migrations/` that is safe to run more than once.
+Database changes need a script in `backend/migrations/` that is safe to run more than once, and the same change in `backend/setup/schema.sql`.
 
 ## License
 
