@@ -1,21 +1,15 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
-import useLiveData from '../../hooks/useLiveData';
+import useTicket from '../../hooks/useTicket';
 import api from '../../services/api';
 import { confirmAction, notify } from '../../components/ui/Feedback';
 import { STATUS_COLORS } from '../../constants/statusConfig';
 import { PriorityLabel, SlaMeter, StatusBadge } from '../../components/ui/TicketLabels';
-import CSATRating from '../../components/CSATRating';
+import { BackButton, TicketDetailsList, TicketProblem } from '../../components/ui/TicketPageParts';
 import TicketAttachments from '../../components/TicketAttachments';
 import TicketConversation from '../../components/TicketConversation';
-import { checkCanRate } from '../../services/csatService';
-
-const formatDate = (value, withTime) =>
-  new Date(value).toLocaleString('en-IN', {
-    day: 'numeric', month: 'short', year: 'numeric',
-    ...(withTime && { hour: '2-digit', minute: '2-digit' }),
-  });
+import { formatDate, formatProduct, splitIssueType } from '../../utils/ticketText';
 
 /** Lets an Admin choose the engineer for a ticket. */
 function AssignEngineer({ ticket, onAssigned }) {
@@ -79,47 +73,11 @@ function TicketPage({ id }) {
   const listSearch = useLocation().state?.listSearch || '';
   const { user } = useAuth();
   const isAdmin = user?.role === 'Admin';
-  const isStaff = ['Admin', 'Manager', 'Engineer'].includes(user?.role);
   const basePath = isAdmin ? '/admin/tickets' : '/tickets';
 
-  const [ticket, setTicket] = useState(null);
-  const [comments, setComments] = useState([]);
-  const [auditLogs, setAuditLogs] = useState([]);
-  const [error, setError] = useState('');
-  const [canRate, setCanRate] = useState(false);
+  const { ticket, comments, auditLogs, problem, load } = useTicket(id);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-
-  // Only the first load shows a loading page. Later ones update the ticket in
-  // place, so the scroll position and a half-written reply are kept.
-  const load = useCallback(async () => {
-    try {
-      const { data } = (await api.get(`/tickets/${id}`)).data;
-      setTicket(data.ticket);
-      setComments(data.comments);
-      setAuditLogs(data.auditLogs);
-      setError('');
-    } catch (err) {
-      const status = err?.response?.status;
-      if (status === 403 || status === 404) setError('Ticket not found or access denied');
-      else setError((current) => current || 'Could not load this ticket. Please try again.');
-    }
-  }, [id]);
-
-  useLiveData(load, ['notifications:changed']);
-
-  // Not every change sends a notification, so also catch up on returning to this tab
-  useEffect(() => {
-    window.addEventListener('focus', load);
-    return () => window.removeEventListener('focus', load);
-  }, [load]);
-
   const statusName = ticket?.StatusName;
-  useEffect(() => {
-    if (isStaff || !statusName) return; // only clients rate tickets
-    checkCanRate(id)
-      .then((res) => setCanRate(res.data?.data?.canRate === true))
-      .catch(() => setCanRate(false));
-  }, [id, isStaff, statusName]);
 
   const handleStatusChange = async (name) => {
     if (name === 'Closed' && !(await confirmAction({
@@ -141,38 +99,19 @@ function TicketPage({ id }) {
 
   // Starts an article from the problem and the last public reply by staff.
   const handleWriteArticle = () => {
-    const problem = (ticket.Description || '').replace(/^\[Issue Type: .*\]\s*/, '');
     const answer = comments.filter((c) => !c.IsInternal && c.UserRole !== 'Client').pop();
     navigate(isAdmin ? '/admin/help/new' : '/help/new', {
       state: {
         ticketId: ticket.TicketID,
         title: ticket.Title.slice(0, 200),
-        body: `Problem\n${problem}\n\nSolution\n${answer?.Content || ''}`,
+        body: `Problem\n${splitIssueType(ticket.Description).text}\n\nSolution\n${answer?.Content || ''}`,
       },
     });
   };
 
-  const backButton = (
-    <button type="button" className="page-back" onClick={() => navigate(`${basePath}${listSearch}`)}>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-        strokeLinecap="round" aria-hidden="true">
-        <polyline points="15 18 9 12 15 6" />
-      </svg>
-      Back to Tickets
-    </button>
-  );
-
-  const lostAccess = error.startsWith('Ticket not found');
-  if (error && (!ticket || lostAccess)) {
-    return (
-      <div className="portal-page">
-        {backButton}
-        <div className="ticket-list-message" role="alert">
-          {error}{' '}
-          {!lostAccess && <button type="button" className="row-action" onClick={load}>Try again</button>}
-        </div>
-      </div>
-    );
+  const backButton = <BackButton onClick={() => navigate(`${basePath}${listSearch}`)}>Back to Tickets</BackButton>;
+  if (problem) {
+    return <div className="portal-page">{backButton}<TicketProblem problem={problem} onRetry={load} /></div>;
   }
   if (!ticket) return <div className="ticket-list-message">Loading ticket...</div>;
 
@@ -183,14 +122,6 @@ function TicketPage({ id }) {
   const statuses = Object.keys(STATUS_COLORS)
     .filter((name) => name !== 'Open' || user?.role === 'Manager' || statusName === 'Open');
 
-  const details = [
-    ['Company', ticket.CompanyName],
-    ['Raised by', ticket.CreatedByName],
-    ticket.ProductName && ['Product', [ticket.ProductName, ticket.ProductVersion && `v${ticket.ProductVersion}`].filter(Boolean).join(' ')],
-    ['Created', formatDate(ticket.CreatedAt)],
-    ['Deadline', ticket.SLADeadline ? formatDate(ticket.SLADeadline, true) : 'Not set'],
-  ].filter(Boolean);
-
   return (
     <div className="portal-page ticket-page">
       {backButton}
@@ -199,25 +130,18 @@ function TicketPage({ id }) {
           <h1 className="portal-page-title">{ticket.Title}</h1>
           <p className="portal-page-sub">#{ticket.TicketID} · {ticket.CompanyName}</p>
         </div>
-        {isStaff && isSolved && (
+        {isSolved && (
           <button type="button" className="ui-btn" onClick={handleWriteArticle}>Write help article</button>
         )}
       </div>
 
       <div className="split-layout">
         <div className="ticket-main">
-          {canRate && (
-            <CSATRating
-              ticketId={ticket.TicketID}
-              onSuccess={() => setCanRate(false)}
-              onError={(msg) => console.error('Rating error:', msg)}
-            />
-          )}
           <TicketConversation
             ticket={ticket}
             comments={comments}
             currentUserId={Number(user?.userId || user?.UserID || user?.id)}
-            isStaff={isStaff}
+            isStaff
             onSent={load}
           />
         </div>
@@ -254,11 +178,14 @@ function TicketPage({ id }) {
 
           <section className="ticket-card">
             <h2>Details</h2>
-            <dl className="ticket-details">
-              {details.map(([label, value]) => (
-                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-              ))}
-            </dl>
+            <TicketDetailsList items={[
+              ['Company', ticket.CompanyName],
+              ['Raised by', ticket.CreatedByName],
+              ['Issue type', splitIssueType(ticket.Description).issueType],
+              ['Product', formatProduct(ticket)],
+              ['Created', formatDate(ticket.CreatedAt)],
+              ['Deadline', ticket.SLADeadline ? formatDate(ticket.SLADeadline, true) : 'Not set'],
+            ]} />
             <button type="button" className="row-action ticket-activity-link"
               onClick={() => navigate(`${basePath}/${ticket.TicketID}/activity`)}>
               Activity log ({auditLogs.length})
@@ -268,7 +195,7 @@ function TicketPage({ id }) {
           <TicketAttachments
             ticketId={id}
             canAdd={!isClosed}
-            note={isStaff ? 'The client can see these files.' : undefined}
+            note="The client can see these files."
           />
         </aside>
       </div>

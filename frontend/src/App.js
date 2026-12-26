@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import useAuth from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -69,6 +69,15 @@ function RoleHomeRedirect() {
   if (user?.role === 'Admin') return <Navigate to="/admin" replace />;
   if (user?.role === 'Client') return <Navigate to="/client" replace />;
   return <Navigate to="/dashboard" replace />;
+}
+
+/** Staff only. Clients have their own ticket page, and may still open an old link to this one. */
+function StaffTicket() {
+  const { user } = useAuth();
+  const { id } = useParams();
+
+  if (user?.role === 'Client') return <Navigate to={`/client/tickets/${id}`} replace />;
+  return <Layout><TicketDetail /></Layout>;
 }
 
 function App() {
@@ -184,9 +193,7 @@ function App() {
             path="/tickets/:id"
             element={
               <ProtectedRoute requiredRoles={['Client', 'Engineer', 'Manager']}>
-                <Layout>
-                  <TicketDetail />
-                </Layout>
+                <StaffTicket />
               </ProtectedRoute>
             }
           />

@@ -70,6 +70,25 @@ test('internal notes are hidden from Clients', async () => {
   }
 });
 
+test('the Client who raised a ticket is told about replies and status changes, not internal notes', async () => {
+  const url = `/api/tickets/${TICKETS.beta}`;
+  const send = (method, as, path, body) => app.request(method, `${url}${path}`, { token: app.tokens[as], body });
+  const received = async () => (await app.query(
+    'SELECT Type, Title FROM Notifications WHERE UserID = ? ORDER BY NotificationID', [USERS.betaClient.id]
+  )).map((row) => `${row.Type}: ${row.Title}`);
+  await app.query('DELETE FROM Notifications WHERE UserID = ?', [USERS.betaClient.id]);
+  await app.query('UPDATE Tickets SET StatusID = ? WHERE TicketID = ?', [STATUS.IN_PROGRESS, TICKETS.beta]);
+
+  await send('POST', 'engineer', '/comment', { content: 'Private note', isInternal: true });
+  await send('POST', 'betaClient', '/comment', { content: 'My own message' });
+  await send('PUT', 'engineer', '/status', { statusId: STATUS.IN_PROGRESS }); // no change
+  assert.deepEqual(await received(), []);
+
+  await send('POST', 'engineer', '/comment', { content: 'Public reply' });
+  await send('PUT', 'engineer', '/status', { statusId: STATUS.ON_HOLD });
+  assert.deepEqual(await received(), ['commented: New Comment', 'status_changed: Ticket On Hold']);
+});
+
 test('a new ticket gets the SLA deadline of its priority', async () => {
   for (const priority of await app.query('SELECT PriorityID, Name, SLAHours FROM Priority')) {
     const res = await app.request('POST', '/api/tickets', {

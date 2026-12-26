@@ -280,9 +280,11 @@ router.post('/:ticketId/comment', verifyToken, async (req, res) => {
 
     // Notify relevant roles who can access this ticket (Assigned Engineer, Managers, Admins)
     const ticketInfoResult = await db.query(
-      `SELECT t.TicketID, t.Title, t.CompanyID, t.AssignedTo, u.CompanyID AS AssigneeCompanyID
+      `SELECT t.TicketID, t.Title, t.CompanyID, t.AssignedTo, u.CompanyID AS AssigneeCompanyID,
+              creator.UserID AS CreatorID, creator.Role AS CreatorRole
        FROM Tickets t
        LEFT JOIN Users u ON t.AssignedTo = u.UserID
+       LEFT JOIN Users creator ON t.CreatedBy = creator.UserID
        WHERE t.TicketID = ?`,
       [ticketId]
     );
@@ -304,6 +306,11 @@ router.post('/:ticketId/comment', verifyToken, async (req, res) => {
       // Notify assigned engineer only (engineers can only open assigned tickets)
       if (ticketInfo.AssignedTo) {
         recipientSet.add(Number(ticketInfo.AssignedTo));
+      }
+
+      // Tell the client who raised the ticket, but never about internal notes
+      if (!internal && ticketInfo.CreatorRole === 'Client') {
+        recipientSet.add(Number(ticketInfo.CreatorID));
       }
 
       // Notify managers in the relevant internal company
@@ -359,9 +366,11 @@ router.put('/:ticketId/status', verifyToken, authorize(['Engineer', 'Manager']),
       }
 
       const ticketAccessResult = await db.query(
-        `SELECT t.TicketID, t.AssignedTo, t.CompanyID, s.Name AS oldStatus
+        `SELECT t.TicketID, t.Title, t.AssignedTo, t.CompanyID, s.Name AS oldStatus,
+                creator.UserID AS CreatorID, creator.Role AS CreatorRole
          FROM Tickets t
          JOIN Status s ON t.StatusID = s.StatusID
+         LEFT JOIN Users creator ON t.CreatedBy = creator.UserID
          WHERE t.TicketID = ? AND IFNULL(t.IsDeleted, 0) = 0`,
         [ticketId]
       );
@@ -407,6 +416,16 @@ router.put('/:ticketId/status', verifyToken, authorize(['Engineer', 'Manager']),
         ticketAccess.oldStatus || '',
         newStatus.Name
       ]);
+
+      if (ticketAccess.CreatorRole === 'Client' && newStatus.Name !== ticketAccess.oldStatus) {
+        await createNotification({
+          userId: ticketAccess.CreatorID,
+          ticketId,
+          type: 'status_changed',
+          title: `Ticket ${newStatus.Name}`,
+          message: `Your ticket is now ${newStatus.Name}: ${ticketAccess.Title}`,
+        });
+      }
 
       // 📧 TRIGGER RESOLVED EMAIL if status = Resolved (4) or Closed (5)
       if ([4, 5].includes(Number(statusId))) {
