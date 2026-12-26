@@ -396,8 +396,8 @@ The token comes from `POST /api/auth/login`. JSON answers normally look like `{ 
 | `POST /auth/login` | Log in | Anyone |
 | `POST /auth/forgot-password`, `POST /auth/reset-password` | Reset a password; links last 60 minutes | Anyone |
 | `GET /auth/me` | The logged-in user | All roles |
-| `GET /auth/notifications` | Own notifications | All roles |
-| `PUT /auth/notifications/:notificationId/read` | Mark one as read | All roles |
+| `GET /auth/notifications` | Own notifications, with optional `search`, `type` and `read` | All roles |
+| `PUT /auth/notifications/:notificationId/read` | Mark one as read; `PUT /auth/notifications/read` marks all | All roles |
 | **Tickets** | | |
 | `GET /tickets` | List, with search and filters (below) | All roles, own scope |
 | `POST /tickets` | Create a ticket | Logged-in users |

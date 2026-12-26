@@ -187,6 +187,39 @@ a.ui-btn, a.page-back { text-decoration: none; }
 .ticket-load-more { display: flex; justify-content: center; margin-top: 14px; }
 .is-refreshing { opacity: 0.6; }
 
+/* ==================== NOTIFICATIONS ==================== */
+.feed-filters { display: flex; flex-wrap: wrap; gap: 10px; }
+.feed-filters .ticket-filter { flex: 0 1 190px; }
+.feed-filters .ui-btn { margin-left: auto; }
+.feed-day { margin-bottom: 20px; }
+.feed-day h2 { margin: 0 0 8px; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
+.feed-day ul { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; list-style: none; overflow: hidden; }
+.feed-day li { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 16px; }
+.feed-day li + li { border-top: 1px solid var(--line-soft); }
+.feed-day li:has(a):hover { background: #FAFBFD; }
+.feed-day li.is-unread { background: #F6F5FE; box-shadow: inset 3px 0 0 var(--brand); }
+.feed-day li.is-unread:hover { background: #F0EFFD; }
+.feed-body { display: block; color: var(--ink); text-decoration: none; }
+.feed-title, .feed-text, .feed-meta { display: block; overflow-wrap: anywhere; }
+.feed-title { font-size: 14px; font-weight: 500; line-height: 1.4; }
+.is-unread .feed-title { font-weight: 600; }
+a.feed-body:hover .feed-title { color: var(--brand); }
+.feed-text { margin-top: 2px; color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+.feed-meta { margin-top: 4px; color: var(--ink-faint); font-size: 12px; }
+.feed-tag { justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.feed-tag-blue { background: #E3EDFD; color: #1D4FB8; }
+.feed-tag-indigo { background: var(--brand-tint); color: var(--brand); }
+.feed-tag-violet { background: #EEE9FC; color: #5B34B5; }
+.feed-tag-green { background: #DDF3E6; color: #17663D; }
+.feed-tag-red { background: #FCE5E3; color: #B3261E; }
+.feed-tag-grey { background: #EBEDF2; color: #4C5468; }
+@media (max-width: 768px) {
+  .feed-filters .ticket-filter { flex: 1 1 130px; }
+  .feed-filters .ui-btn { flex: 1 1 100%; margin: 0; }
+  .feed-day li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; }
+  .feed-day li .feed-body { grid-column: 1 / -1; grid-row: 2; }
+}
+
 /* ==================== PAGE FRAME ==================== */
 .page-header,
 .admin-page-header,

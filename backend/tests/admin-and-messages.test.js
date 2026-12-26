@@ -103,6 +103,53 @@ test('people only see emails sent to them', async () => {
   assert.equal(res.status, 200);
   const recipients = new Set(res.body.data.map((email) => email.RecipientEmail));
   assert.deepEqual([...recipients], [USERS.client.email]);
+
+  const total = async (query) =>
+    (await app.request('GET', `/api/auth/emails?${query}`, { token: app.tokens.client })).body.total;
+  assert.equal(await total('status=SENT&search=subject'), 1);
+  assert.equal(await total('status=FAILED&search=subject'), 0);
+});
+
+test('notifications can be searched, filtered, read in parts and all marked as read', async () => {
+  const list = async (query = '', as = 'manager') => {
+    const res = await app.request('GET', `/api/auth/notifications${query}`, { token: app.tokens[as] });
+    assert.equal(res.status, 200, res.text);
+    return res.body;
+  };
+  const add = (user, type, title, message, ticketId = TICKETS.alpha) => app.query(
+    'INSERT INTO Notifications (UserID, TicketID, Type, Title, Message, IsRead, CreatedAt) VALUES (?, ?, ?, ?, ?, 0, NOW())',
+    [user.id, ticketId, type, title, message]
+  );
+  await app.query('DELETE FROM Notifications');
+  for (let i = 1; i <= 30; i += 1) await add(USERS.manager, 'commented', `Reply ${i}`, 'on ticket: Printer');
+  await add(USERS.manager, 'sla_breach', 'SLA Deadline Missed', '100% late', TICKETS.beta);
+  await add(USERS.manager, 'reassigned', 'Ticket Reassigned', 'Shop is slow');
+  await add(USERS.client, 'commented', 'For the client', 'on ticket: Printer');
+  await add(USERS.client, 'commented', 'Of another company', 'on ticket: Printer', TICKETS.beta);
+
+  const first = await list();
+  assert.deepEqual([first.data.length, first.total, first.hasMore, first.unread], [25, 32, true, 32]);
+  const rest = await list(`?before=${first.data[24].NotificationID}`);
+  assert.deepEqual([rest.data.length, rest.hasMore, rest.total], [7, false, 32]);
+  assert.equal(new Set([...first.data, ...rest.data].map((row) => row.NotificationID)).size, 32);
+
+  // Finds rows that are not in the first part
+  assert.equal((await list('?search=reply%202')).total, 12); // 2, 12, 20 to 29
+  assert.equal((await list(`?search=%23${TICKETS.beta}`)).total, 1);
+  assert.equal((await list('?search=%25')).total, 1); // a real percent sign, not "anything"
+  assert.equal((await list('?type=sla')).total, 1);
+  assert.equal((await list('?type=assigned')).total, 1);
+  assert.equal((await list('?type=unknown')).total, 0);
+  assert.deepEqual((await list('', 'client')).data.map((row) => row.Title), ['For the client']);
+
+  const mark = (path) => app.request('PUT', `/api/auth/notifications/${path}`, { token: app.tokens.manager });
+  const [clientRow] = (await list('', 'client')).data;
+  assert.equal((await mark(`${clientRow.NotificationID}/read`)).status, 404);
+  assert.equal((await mark(`${first.data[0].NotificationID}/read`)).status, 200);
+  assert.deepEqual([(await list('?read=read')).total, (await list('?read=unread')).total], [1, 31]);
+  assert.equal((await mark('read')).status, 200);
+  assert.deepEqual([(await list()).unread, (await list('?read=unread')).total], [0, 0]);
+  assert.equal((await list('', 'client')).unread, 1); // other people's stay unread
 });
 
 test('chat messages are only for the people in the conversation', async () => {
