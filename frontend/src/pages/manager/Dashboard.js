@@ -182,9 +182,9 @@ const Dashboard = () => {
           <StatStrip
             items={[
               { label: 'My tickets', tone: 'indigo', value: engineerTickets.length, to: '/tickets' },
-              { label: 'Still open', tone: 'blue', value: engineerTickets.length - engineerResolvedTickets.length },
-              { label: 'Overdue', value: engineerOverdueTickets.length, alert: true },
-              { label: 'Resolved or closed', tone: 'green', value: engineerResolvedTickets.length },
+              { label: 'Still open', tone: 'blue', value: engineerTickets.length - engineerResolvedTickets.length, to: '/tickets?status=active' },
+              { label: 'Overdue', value: engineerOverdueTickets.length, alert: true, to: '/tickets?overdue=1' },
+              { label: 'Resolved or closed', tone: 'green', value: engineerResolvedTickets.length, to: '/tickets?status=finished' },
             ]}
           />
 

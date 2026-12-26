@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
+const { buildTicketFilter } = require('../services/ticketFilterService');
 const { createNotification } = require('../services/inAppNotificationService');
 
 const {
@@ -94,9 +95,13 @@ router.get('/tickets', async (req, res) => {
     const limit = Math.min(Math.max(requestedLimit, 1), 100);
     const offset = (page - 1) * limit;
 
+    const filter = buildTicketFilter(req.query);
+
     const countResult = await db.query(`
       SELECT COUNT(*) AS total
       FROM Tickets t
+      JOIN Status    s ON t.StatusID   = s.StatusID
+      JOIN Priority  p ON t.PriorityID = p.PriorityID
       JOIN Companies c ON t.CompanyID = c.CompanyID
       JOIN Users creator ON t.CreatedBy = creator.UserID
       LEFT JOIN Users assignee ON t.AssignedTo = assignee.UserID
@@ -104,7 +109,8 @@ router.get('/tickets', async (req, res) => {
         AND IFNULL(c.IsDeleted, 0) = 0
         AND IFNULL(creator.IsDeleted, 0) = 0
         AND (assignee.UserID IS NULL OR IFNULL(assignee.IsDeleted, 0) = 0)
-    `);
+        ${filter.where}
+    `, filter.params);
     const total = countResult[0]?.[0]?.total || 0;
 
     const limitClause = hasPagination ? 'LIMIT ? OFFSET ?' : '';
@@ -135,9 +141,10 @@ router.get('/tickets', async (req, res) => {
         AND IFNULL(c.IsDeleted, 0) = 0
         AND IFNULL(creator.IsDeleted, 0) = 0
         AND (assignee.UserID IS NULL OR IFNULL(assignee.IsDeleted, 0) = 0)
-      ORDER BY t.CreatedAt DESC
+        ${filter.where}
+      ORDER BY ${filter.orderBy}
       ${limitClause}
-    `, hasPagination ? [limit, offset] : []);
+    `, hasPagination ? [...filter.params, limit, offset] : filter.params);
     const tickets = result.recordset || result[0] || [];
 
     if (hasPagination) {

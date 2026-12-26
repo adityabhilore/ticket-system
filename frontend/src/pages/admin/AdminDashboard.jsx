@@ -121,8 +121,8 @@ export default function AdminDashboard() {
       <StatStrip
         items={[
           { label: 'Total tickets', tone: 'indigo', value: stats.totalTickets || 0, to: '/admin/tickets' },
-          { label: 'In progress', tone: 'violet', value: stats.inProgressTickets || 0, to: '/admin/tickets' },
-          { label: 'Overdue', value: stats.overdueTickets || 0, alert: true, to: '/admin/tickets' },
+          { label: 'In progress', tone: 'violet', value: stats.inProgressTickets || 0, to: '/admin/tickets?status=In+Progress' },
+          { label: 'Overdue', value: stats.overdueTickets || 0, alert: true, to: '/admin/tickets?overdue=1' },
           { label: 'Companies', tone: 'teal', value: stats.totalCompanies || 0, to: '/admin/companies' },
           { label: 'Users', tone: 'blue', value: stats.totalUsers || 0, to: '/admin/users' },
         ]}

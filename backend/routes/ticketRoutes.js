@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
 const { verifyToken, authorize } = require('../middleware/authMiddleware');
+const { buildTicketFilter } = require('../services/ticketFilterService');
 const { getNextEngineer } = require('../services/roundRobinService');
 const { createNotification } = require('../services/inAppNotificationService');
 
@@ -72,6 +73,40 @@ router.get('/priorities', verifyToken, async (req, res) => {
     res.json({ success: true, data: result[0] || [] });
   } catch (err) {
     console.error('Get priorities error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// ============================================================================
+// GET /api/tickets/filter-options
+// Companies and engineers to choose from when filtering a staff ticket list:
+// only those with a ticket this user can see
+// ============================================================================
+router.get('/filter-options', verifyToken, authorize(['Admin', 'Manager', 'Engineer']), async (req, res) => {
+  try {
+    const own = req.role === 'Engineer' ? 'AND t.AssignedTo = ?' : '';
+    const params = own ? [req.userId] : [];
+    const [companies, engineers] = await Promise.all([
+      db.query(
+        `SELECT DISTINCT c.CompanyID AS id, c.Name AS name
+         FROM Tickets t
+         JOIN Companies c ON t.CompanyID = c.CompanyID
+         WHERE IFNULL(t.IsDeleted, 0) = 0 AND IFNULL(c.IsDeleted, 0) = 0 ${own}
+         ORDER BY name, id`,
+        params
+      ),
+      db.query(
+        `SELECT DISTINCT u.UserID AS id, u.Name AS name
+         FROM Tickets t
+         JOIN Users u ON t.AssignedTo = u.UserID
+         WHERE IFNULL(t.IsDeleted, 0) = 0 AND IFNULL(u.IsDeleted, 0) = 0 ${own}
+         ORDER BY name, id`,
+        params
+      ),
+    ]);
+    res.json({ success: true, data: { companies: companies[0], engineers: engineers[0] } });
+  } catch (err) {
+    console.error('Get filter options error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -503,9 +538,15 @@ router.get('/', verifyToken, async (req, res) => {
     }
     // Manager sees ALL tickets — no filter
 
+    const filter = buildTicketFilter(req.query);
+    whereClause += filter.where;
+    params = [...params, ...filter.params];
+
     const countResult = await db.query(
       `SELECT COUNT(*) AS total
        FROM Tickets t
+       JOIN Status   s ON t.StatusID   = s.StatusID
+       JOIN Priority p ON t.PriorityID = p.PriorityID
        ${whereClause}`,
       params
     );
@@ -536,7 +577,7 @@ router.get('/', verifyToken, async (req, res) => {
       JOIN Users creator  ON t.CreatedBy  = creator.UserID
       LEFT JOIN Users assignee ON t.AssignedTo = assignee.UserID
       ${whereClause}
-      ORDER BY t.CreatedAt DESC
+      ORDER BY ${filter.orderBy}
       ${limitClause}
     `, queryParams);
 
