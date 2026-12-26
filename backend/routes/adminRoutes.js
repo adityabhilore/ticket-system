@@ -123,6 +123,7 @@ router.get('/tickets', async (req, res) => {
         t.CreatedAt,
         t.UpdatedAt,
         t.ResolvedAt,
+        t.ReopenedAt,
         s.StatusID,
         s.Name AS StatusName,
         p.PriorityID,

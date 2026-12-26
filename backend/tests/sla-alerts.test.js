@@ -11,6 +11,7 @@ const setUsed = (used, statusId = STATUS.IN_PROGRESS) =>
   app.query(
     `UPDATE Tickets
      SET CreatedAt = DATE_SUB(NOW(), INTERVAL ? MINUTE),
+         ReopenedAt = NULL,
          SLADeadline = DATE_ADD(NOW(), INTERVAL ? MINUTE),
          StatusID = ?
      WHERE TicketID = ?`,
@@ -74,6 +75,55 @@ test('finished and on-hold tickets raise no alerts', async () => {
   await setUsed(120, STATUS.REOPENED);
   await app.runSlaCheck();
   assert.equal((await alerts()).length, 3);
+});
+
+test('every way to reopen a ticket gives it a new deadline and new warnings', async () => {
+  const url = `/api/tickets/${TICKETS.alpha}`;
+  const setStatus = (statusId) =>
+    app.request('PUT', `${url}/status`, { token: app.tokens.manager, body: { statusId } });
+  const read = async () => (await app.query(
+    `SELECT t.StatusID, t.SLAAlertLevel, t.IsOverdue, t.ResolvedAt, p.SLAHours * 60 AS allowed,
+            TIMESTAMPDIFF(SECOND, NOW(), t.SLADeadline) / 60 AS minutesLeft
+     FROM Tickets t JOIN Priority p ON p.PriorityID = t.PriorityID WHERE t.TicketID = ?`, [TICKETS.alpha]
+  ))[0];
+  const ways = {
+    'staff, to Reopened': () => setStatus(STATUS.REOPENED),
+    'staff, to In Progress': () => setStatus(STATUS.IN_PROGRESS),
+    'the client on the ticket page': () =>
+      app.request('POST', `${url}/answer`, { token: app.tokens.client, body: { fixed: false, reason: 'Broken' } }),
+    'the link in the email': () => app.request('GET', `${url}/confirm-resolved?token=abc&action=reopen`),
+  };
+  for (const [way, reopen] of Object.entries(ways)) {
+    await setUsed(5000, STATUS.RESOLVED); // long past its deadline
+    await app.query(
+      `UPDATE Tickets SET SLAAlertLevel = 100, IsOverdue = 1, ResolvedAt = NOW(), ReopenToken = 'abc',
+         ReopenTokenExp = DATE_ADD(NOW(), INTERVAL 1 DAY) WHERE TicketID = ?`, [TICKETS.alpha]
+    );
+    assert.equal((await reopen()).status, 200, way);
+
+    const ticket = await read();
+    assert.ok(![STATUS.RESOLVED, STATUS.CLOSED].includes(ticket.StatusID), way);
+    assert.ok(Math.abs(ticket.minutesLeft - ticket.allowed) < 1, `${way}: ${ticket.minutesLeft} minutes left`);
+    assert.deepEqual([ticket.SLAAlertLevel, ticket.IsOverdue, ticket.ResolvedAt], [0, 0, null], way);
+
+    // The time used counts from the reopening, not from when it was raised
+    await app.query('DELETE FROM Notifications');
+    await app.runSlaCheck();
+    assert.deepEqual(await alerts(), [], way);
+  }
+
+  // 80% of the new time is gone
+  await app.query(
+    `UPDATE Tickets SET ReopenedAt = DATE_SUB(NOW(), INTERVAL 80 MINUTE),
+       SLADeadline = DATE_ADD(NOW(), INTERVAL 20 MINUTE) WHERE TicketID = ?`, [TICKETS.alpha]
+  );
+  await app.runSlaCheck();
+  assert.deepEqual(await alerts(), [`${engineer.id}:sla_warning`]);
+
+  // A ticket that was not solved cannot win time by a change of status
+  const before = (await read()).minutesLeft;
+  await setStatus(STATUS.REOPENED);
+  assert.ok(Math.abs((await read()).minutesLeft - before) < 1);
 });
 
 test('an alert keeps UpdatedAt, and Clients do not see it in the activity', async () => {
