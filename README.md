@@ -75,7 +75,7 @@ Open → In Progress → Resolved → Closed
 
 1. A client raises a ticket. It gets a deadline from its priority and is assigned to an engineer, which sets it to **In Progress**. If no engineer is available, it stays **Open**.
 2. The engineer and client talk on the ticket. **On Hold** means the team is waiting for information.
-3. When the ticket is **Resolved** or **Closed**, the client is emailed a link to confirm it or reopen it. The link works for 7 days.
+3. When the ticket is **Resolved** or **Closed**, the client is emailed a link to confirm it or reopen it. The link works for 7 days. While it is **Resolved**, the client who raised it can also answer on the ticket page: "Yes, it is fixed" closes it, and "No, reopen it" asks what is still wrong and tells the engineer and Managers.
 4. On a closed ticket, staff can only add internal notes.
 
 The default hours for each priority are:
@@ -397,6 +397,7 @@ The token comes from `POST /api/auth/login`. JSON answers normally look like `{ 
 | `GET /tickets/:ticketId` | One ticket with comments and activity | People who can see it |
 | `POST /tickets/:ticketId/comment` | Reply, or add a note with `isInternal` | People who can see it |
 | `PUT /tickets/:ticketId/status` | Change the status | Engineer (own), Manager |
+| `POST /tickets/:ticketId/answer` | Answer whether a Resolved ticket is fixed: `fixed`, and a `reason` if not | Client who created it |
 | `PUT /tickets/:ticketId/assign` | Choose the engineer | Admin |
 | `GET /tickets/filter-options` | Companies and engineers for the filters | Staff |
 | `GET`, `POST /tickets/:ticketId/attachments` | List or add files | People who can see it |

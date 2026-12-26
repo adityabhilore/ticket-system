@@ -72,10 +72,11 @@ export default function TicketConversation({ ticket, comments, currentUserId, is
     }
   };
 
+  // The client who raised the ticket has buttons for this (ConfirmFix)
   const hint = isNote
     ? 'Only your team can see this note.'
     : isStaff ? 'The client will see this reply.'
-      : ticket.StatusName === 'Resolved' ? 'Still not fixed? Reply here to tell our team.' : '';
+      : ticket.StatusName === 'Resolved' && ticket.CreatedByID !== currentUserId ? 'Still not fixed? Reply here to tell our team.' : '';
 
   return (
     <section className="ticket-card conversation" aria-label="Conversation">
